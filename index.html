@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SparkleBrush — Lilah & Josh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-grad-start: #fef08a;
+      --bg-grad-mid: #bae6fd;
+      --bg-grad-end: #fed7aa;
+      --accent: #fb7185;
+      --accent-dark: #e11d48;
+      --accent-soft: #ffe4e6;
+      --card-bg: rgba(255, 255, 255, 0.94);
+      --card-border: rgba(255, 255, 255, 0.7);
+      --text-main: #1e293b;
+      --text-muted: #475569;
+    }
+
+    body[data-theme="squishy"] {
+      --accent: #f472b6;
+      --accent-dark: #db2777;
+      --accent-soft: rgba(244, 114, 182, 0.2);
+    }
+
+    body[data-theme="galaxy"] {
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --accent-soft: rgba(56, 189, 248, 0.2);
+    }
+
+    /* Morning (AM) Theme */
+    body[data-time="am"] {
+      --bg-grad-start: #fef08a;
+      --bg-grad-mid: #bae6fd;
+      --bg-grad-end: #fed7aa;
+      --card-bg: rgba(255, 255, 255, 0.94);
+      --card-border: rgba(255, 255, 255, 0.85);
+      --text-main: #1e293b;
+      --text-muted: #475569;
+    }
+    body[data-time="am"][data-theme="squishy"] {
+      --accent: #fb7185;
+      --accent-dark: #e11d48;
+      --accent-soft: #ffe4e6;
+    }
+    body[data-time="am"][data-theme="galaxy"] {
+      --accent: #0ea5e9;
+      --accent-dark: #0369a1;
+      --accent-soft: #e0f2fe;
+    }
+
+    /* Night (PM) Theme */
+    body[data-time="pm"] {
+      --bg-grad-start: #1e1b4b;
+      --bg-grad-mid: #312e81;
+      --bg-grad-end: #0f172a;
+      --card-bg: rgba(30, 41, 59, 0.88);
+      --card-border: rgba(148, 163, 184, 0.25);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+    }
+    body[data-time="pm"][data-theme="squishy"] {
+      --accent: #f472b6;
+      --accent-dark: #be185d;
+      --accent-soft: rgba(244, 114, 182, 0.22);
+    }
+    body[data-time="pm"][data-theme="galaxy"] {
+      --accent: #facc15;
+      --accent-dark: #ca8a04;
+      --accent-soft: rgba(250, 204, 21, 0.22);
+    }
+
+    * {
+      font-family: 'Fredoka', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: linear-gradient(135deg, var(--bg-grad-start), var(--bg-grad-mid), var(--bg-grad-end));
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.5s ease, color 0.3s ease;
+    }
+
+    .app-card {
+      background: var(--card-bg);
+      border: 2px solid var(--card-border);
+      backdrop-filter: blur(12px);
+      transition: background 0.4s ease, border-color 0.4s ease;
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #ffffff;
+      border-bottom: 4px solid var(--accent-dark);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    body[data-time="pm"][data-theme="galaxy"] .btn-accent {
+      color: #0f172a;
+    }
+    .btn-accent:hover {
+      filter: brightness(1.06);
+    }
+    .btn-accent:active {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+    }
+
+    .pill-soft {
+      background: var(--accent-soft);
+      color: var(--text-main);
+    }
+
+    /* Ambient Morning & Night Background Scenery */
+    .ambient-sky {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+    body[data-time="am"] .night-el { display: none; }
+    body[data-time="pm"] .morning-el { display: none; }
+
+    @keyframes floaty {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    @keyframes driftSlow {
+      0%, 100% { transform: translateX(0px) translateY(0px); }
+      50% { transform: translateX(22px) translateY(-8px); }
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.35; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.18); }
+    }
+    @keyframes monsterWobble {
+      0%, 100% { transform: translateY(0) rotate(-3deg) scale(1); }
+      50% { transform: translateY(-3px) rotate(3deg) scale(1.05); }
+    }
+    @keyframes pulseRing {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 1; }
+    }
+
+    .animate-floaty { animation: floaty 3.2s ease-in-out infinite; }
+    .sky-drift { animation: driftSlow 7s ease-in-out infinite; }
+    .sky-twinkle { animation: twinkle 2.8s ease-in-out infinite; }
+
+    .monster {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: monsterWobble 1.6s ease-in-out infinite;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    .monster.cleaned {
+      opacity: 0;
+      transform: scale(0.1) rotate(90deg);
+      pointer-events: none;
+    }
+
+    .quadrant-active {
+      animation: pulseRing 0.9s ease-in-out infinite;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+    body[data-time="pm"][data-theme="galaxy"] .tab-btn.active {
+      color: #0f172a;
+    }
+
+    .profile-chip.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+      transform: scale(1.03);
+    }
+  </style>
+</head>
+<body data-theme="squishy" data-time="am" class="pb-14">
+
+  <!-- Ambient Morning (Sun/Clouds) & Night (Moon/Stars) Background -->
+  <div class="ambient-sky" aria-hidden="true">
+    <div class="morning-el fixed top-6 right-6 text-5xl sm:text-6xl opacity-75 animate-floaty">☀️</div>
+    <div class="morning-el fixed top-24 left-6 text-4xl sm:text-5xl opacity-65 sky-drift">☁️</div>
+    <div class="morning-el fixed bottom-16 right-10 text-4xl opacity-55 sky-drift" style="animation-delay: -3s;">☁️</div>
+
+    <div class="night-el fixed top-6 right-6 text-5xl sm:text-6xl opacity-90 animate-floaty">🌙</div>
+    <div class="night-el fixed top-16 left-8 text-2xl opacity-80 sky-twinkle">✨</div>
+    <div class="night-el fixed top-40 right-16 text-xl opacity-75 sky-twinkle" style="animation-delay: -1.1s;">⭐</div>
+    <div class="night-el fixed bottom-24 left-8 text-2xl opacity-75 sky-twinkle" style="animation-delay: -2s;">✨</div>
+    <div class="night-el fixed bottom-12 right-12 text-lg opacity-70 sky-twinkle" style="animation-delay: -0.6s;">⭐</div>
+  </div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-2xl bg-slate-900/95 text-white font-semibold shadow-2xl border-2 border-white/20 text-center max-w-[90vw]"></div>
+
+  <!-- Edit Name Modal -->
+  <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div class="app-card rounded-3xl p-6 w-full max-w-sm shadow-2xl space-y-4">
+      <h3 class="text-xl font-bold">Edit Profile Name</h3>
+      <input id="editNameInput" type="text" maxlength="16" class="w-full px-4 py-3 rounded-2xl border-2 border-slate-300 text-slate-900 font-semibold focus:outline-none focus:border-pink-400" placeholder="Enter name" />
+      <div class="flex gap-2 justify-end">
+        <button id="cancelEditBtn" class="px-4 py-2 rounded-2xl bg-slate-200 text-slate-800 font-semibold">Cancel</button>
+        <button id="saveEditBtn" class="btn-accent px-5 py-2 rounded-2xl font-bold">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="relative z-10 max-w-3xl mx-auto px-3 sm:px-6 pt-4 space-y-4">
+
+    <!-- Header -->
+    <header class="app-card rounded-3xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush</h1>
+          <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- AM / PM Session Toggle -->
+        <div class="flex items-center bg-black/10 p-1 rounded-full">
+          <button id="amBtn" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all">☀️ AM</button>
+          <button id="pmBtn" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all">🌙 PM</button>
+        </div>
+        <!-- Sound Toggle -->
+        <button id="soundToggleBtn" title="Toggle Sound" class="w-10 h-10 rounded-full pill-soft flex items-center justify-center text-lg font-bold shadow-sm">🔊</button>
+      </div>
+    </header>
+
+    <!-- Profile Switcher -->
+    <section class="grid grid-cols-2 gap-3">
+      <button id="profileBtn0" class="profile-chip app-card rounded-3xl p-3 sm:p-4 flex items-center gap-3 shadow-lg border-2 border-transparent text-left transition-all">
+        <span id="pAvatar0" class="text-3xl sm:text-4xl">🦄</span>
+        <div class="min-w-0 flex-1">
+          <div id="pName0" class="font-bold text-base sm:text-lg truncate">Lilah</div>
+          <div id="pMeta0" class="text-xs opacity-75 font-semibold">0 day streak • 🪙 0</div>
+        </div>
+      </button>
+      <button id="profileBtn1" class="profile-chip app-card rounded-3xl p-3 sm:p-4 flex items-center gap-3 shadow-lg border-2 border-transparent text-left transition-all">
+        <span id="pAvatar1" class="text-3xl sm:text-4xl">🚀</span>
+        <div class="min-w-0 flex-1">
+          <div id="pName1" class="font-bold text-base sm:text-lg truncate">Josh</div>
+          <div id="pMeta1" class="text-xs opacity-75 font-semibold">0 day streak • 🪙 0</div>
+        </div>
+      </button>
+    </section>
+
+    <!-- Stats & 7-Day Twice-Daily Streak Strip -->
+    <section class="app-card rounded-3xl p-4 shadow-xl space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-3 py-1 rounded-full pill-soft text-xs sm:text-sm font-bold">
+            <span id="themeIcon">🦄</span> <span id="themeLabel">Squishy Sparkle</span>
+          </span>
+          <button id="editNameBtn" class="px-3 py-1 rounded-full bg-black/10 text-xs font-semibold hover:bg-black/20 transition">✏️ Edit Name</button>
+        </div>
+        <div class="flex items-center gap-3 text-sm sm:text-base font-bold">
+          <span>🔥 <span id="streakCount">0</span>d</span>
+          <span>🪙 <span id="coinCount">0</span></span>
+        </div>
+      </div>
+
+      <p id="streakNudge" class="text-xs sm:text-sm font-semibold opacity-90"></p>
+
+      <!-- 7-Day AM/PM Streak Grid -->
+      <div id="weekStrip" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="app-card rounded-2xl p-1.5 shadow-lg grid grid-cols-3 gap-1.5">
+      <button data-tab="timer" class="tab-btn active py-2 rounded-xl font-bold text-sm sm:text-base transition-all">⏱️ Timer</button>
+      <button data-tab="badges" class="tab-btn py-2 rounded-xl font-bold text-sm sm:text-base transition-all">🏅 Badges</button>
+      <button data-tab="shop" class="tab-btn py-2 rounded-xl font-bold text-sm sm:text-base transition-all">🛍️ Shop</button>
+    </nav>
+
+    <!-- TAB: Timer -->
+    <main id="tab-timer" class="app-card rounded-3xl p-4 sm:p-6 shadow-xl space-y-5">
+      <div class="text-center space-y-1">
+        <div id="quadrantLabel" class="text-lg sm:text-xl font-bold">Ready to defeat plaque monsters!</div>
+        <div id="timerDisplay" class="text-5xl sm:text-6xl font-bold tracking-wider tabular-nums">02:00</div>
+        <div class="w-full max-w-md mx-auto h-3 rounded-full bg-black/15 overflow-hidden mt-2">
+          <div id="progressBar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background: var(--accent);"></div>
+        </div>
+      </div>
+
+      <!-- 4-Quadrant SVG Mouth with Animated Plaque Monsters -->
+      <div class="flex justify-center">
+        <svg id="mouthSvg" viewBox="0 0 320 220" class="w-full max-w-[340px] h-auto select-none">
+          <!-- Lips / Mouth Base -->
+          <rect x="10" y="10" width="300" height="200" rx="95" fill="#fb7185" stroke="#be123c" stroke-width="6" />
+          <rect x="26" y="26" width="268" height="168" rx="80" fill="#881337" />
+
+          <!-- Tongue -->
+          <ellipse cx="160" cy="148" rx="74" ry="34" fill="#f43f5e" opacity="0.8" />
+
+          <!-- Top-Left Quadrant (0) -->
+          <g id="quad0">
+            <rect x="44" y="42" width="110" height="58" rx="18" fill="none" stroke="transparent" stroke-width="4" />
+            <rect x="52" y="48" width="22" height="36" rx="8" fill="#ffffff" />
+            <rect x="78" y="48" width="22" height="38" rx="8" fill="#ffffff" />
+            <rect x="104" y="48" width="22" height="40" rx="8" fill="#ffffff" />
+            <rect x="130" y="48" width="22" height="42" rx="8" fill="#ffffff" />
+            <!-- Plaque Monsters Q0 -->
+            <g class="monster" data-quad="0">
+              <circle cx="89" cy="68" r="11" fill="#84cc16" stroke="#365314" stroke-width="2" />
+              <circle cx="85" cy="65" r="2" fill="#0f172a" />
+              <circle cx="93" cy="65" r="2" fill="#0f172a" />
+              <path d="M84 72 Q89 76 94 72" stroke="#0f172a" stroke-width="2" fill="none" />
+            </g>
+            <g class="monster" data-quad="0" style="animation-delay: -0.4s;">
+              <circle cx="132" cy="72" r="9" fill="#a3e635" stroke="#365314" stroke-width="2" />
+              <circle cx="129" cy="70" r="1.8" fill="#0f172a" />
+              <circle cx="135" cy="70" r="1.8" fill="#0f172a" />
+            </g>
+          </g>
+
+          <!-- Top-Right Quadrant (1) -->
+          <g id="quad1">
+            <rect x="166" y="42" width="110" height="58" rx="18" fill="none" stroke="transparent" stroke-width="4" />
+            <rect x="168" y="48" width="22" height="42" rx="8" fill="#ffffff" />
+            <rect x="194" y="48" width="22" height="40" rx="8" fill="#ffffff" />
+            <rect x="220" y="48" width="22" height="38" rx="8" fill="#ffffff" />
+            <rect x="246" y="48" width="22" height="36" rx="8" fill="#ffffff" />
+            <!-- Plaque Monsters Q1 -->
+            <g class="monster" data-quad="1" style="animation-delay: -0.2s;">
+              <circle cx="198" cy="70" r="11" fill="#84cc16" stroke="#365314" stroke-width="2" />
+              <circle cx="194" cy="67" r="2" fill="#0f172a" />
+              <circle cx="202" cy="67" r="2" fill="#0f172a" />
+              <path d="M193 74 Q198 78 203 74" stroke="#0f172a" stroke-width="2" fill="none" />
+            </g>
+            <g class="monster" data-quad="1" style="animation-delay: -0.7s;">
+              <circle cx="242" cy="68" r="9" fill="#a3e635" stroke="#365314" stroke-width="2" />
+              <circle cx="239" cy="66" r="1.8" fill="#0f172a" />
+              <circle cx="245" cy="66" r="1.8" fill="#0f172a" />
+            </g>
+          </g>
+
+          <!-- Bottom-Left Quadrant (2) -->
+          <g id="quad2">
+            <rect x="44" y="120" width="110" height="58" rx="18" fill="none" stroke="transparent" stroke-width="4" />
+            <rect x="52" y="136" width="22" height="36" rx="8" fill="#ffffff" />
+            <rect x="78" y="134" width="22" height="38" rx="8" fill="#ffffff" />
+            <rect x="104" y="132" width="22" height="40" rx="8" fill="#ffffff" />
+            <rect x="130" y="130" width="22" height="42" rx="8" fill="#ffffff" />
+            <!-- Plaque Monsters Q2 -->
+            <g class="monster" data-quad="2" style="animation-delay: -0.5s;">
+              <circle cx="88" cy="152" r="10" fill="#84cc16" stroke="#365314" stroke-width="2" />
+              <circle cx="84" cy="149" r="2" fill="#0f172a" />
+              <circle cx="92" cy="149" r="2" fill="#0f172a" />
+            </g>
+            <g class="monster" data-quad="2" style="animation-delay: -0.9s;">
+              <circle cx="132" cy="150" r="10" fill="#a3e635" stroke="#365314" stroke-width="2" />
+              <circle cx="128" cy="147" r="2" fill="#0f172a" />
+              <circle cx="136" cy="147" r="2" fill="#0f172a" />
+            </g>
+          </g>
+
+          <!-- Bottom-Right Quadrant (3) -->
+          <g id="quad3">
+            <rect x="166" y="120" width="110" height="58" rx="18" fill="none" stroke="transparent" stroke-width="4" />
+            <rect x="168" y="130" width="22" height="42" rx="8" fill="#ffffff" />
+            <rect x="194" y="132" width="22" height="40" rx="8" fill="#ffffff" />
+            <rect x="220" y="134" width="22" height="38" rx="8" fill="#ffffff" />
+            <rect x="246" y="136" width="22" height="36" rx="8" fill="#ffffff" />
+            <!-- Plaque Monsters Q3 -->
+            <g class="monster" data-quad="3" style="animation-delay: -0.3s;">
+              <circle cx="196" cy="150" r="10" fill="#84cc16" stroke="#365314" stroke-width="2" />
+              <circle cx="192" cy="147" r="2" fill="#0f172a" />
+              <circle cx="200" cy="147" r="2" fill="#0f172a" />
+            </g>
+            <g class="monster" data-quad="3" style="animation-delay: -0.8s;">
+              <circle cx="240" cy="152" r="10" fill="#a3e635" stroke="#365314" stroke-width="2" />
+              <circle cx="236" cy="149" r="2" fill="#0f172a" />
+              <circle cx="244" cy="149" r="2" fill="#0f172a" />
+            </g>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Timer Controls -->
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button id="startPauseBtn" class="btn-accent px-8 py-3.5 rounded-2xl text-lg font-bold shadow-lg min-w-[160px]">▶️ Start Brushing</button>
+        <button id="resetBtn" class="px-5 py-3.5 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-base transition">🔄 Reset</button>
+      </div>
+
+      <!-- Preview Celebration Button -->
+      <div class="text-center pt-1">
+        <button id="testCelebrateBtn" class="text-xs sm:text-sm font-semibold underline opacity-75 hover:opacity-100 transition">
+          🎉 Test finish celebration (preview coins &amp; confetti)
+        </button>
+      </div>
+    </main>
+
+    <!-- TAB: Badges -->
+    <section id="tab-badges" class="app-card rounded-3xl p-4 sm:p-6 shadow-xl hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xl font-bold">🏅 Sticker &amp; Badge Vault</h2>
+        <span id="badgeSummary" class="text-xs sm:text-sm font-bold pill-soft px-3 py-1 rounded-full">0 / 6</span>
+      </div>
+      <div id="badgesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- TAB: Shop -->
+    <section id="tab-shop" class="app-card rounded-3xl p-4 sm:p-6 shadow-xl hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xl font-bold">🛍️ Avatar Shop</h2>
+        <span class="text-sm font-bold pill-soft px-3 py-1 rounded-full">🪙 <span id="shopCoins">0</span></span>
+      </div>
+      <div id="shopGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'sparklebrush_v2_josh_lilah';
+    const TOTAL_SECONDS = 120;
+    const QUADRANT_SECONDS = 30;
+    const QUADRANT_NAMES = [
+      'Top-Left Teeth ↖️',
+      'Top-Right Teeth ↗️',
+      'Bottom-Left Teeth ↙️',
+      'Bottom-Right Teeth ↘️'
+    ];
+
+    const BADGES = [
+      { id: 'first_brush', icon: '✨', name: 'First Sparkle', desc: 'Finish 1 brushing session' },
+      { id: 'double_trouble', icon: '⚡', name: 'Double Trouble', desc: 'Complete AM & PM in 1 day' },
+      { id: 'streak_3', icon: '🔥', name: '3-Day Double', desc: '3-day twice-daily streak' },
+      { id: 'streak_7', icon: '👑', name: '7-Day Pro', desc: '7-day twice-daily streak' },
+      { id: 'coin_50', icon: '💰', name: 'Treasure Hunter', desc: 'Collect 50 total coins' },
+      { id: 'shopper', icon: '🎁', name: 'Style Star', desc: 'Unlock an avatar in the Shop' }
+    ];
+
+    const SHOP_ITEMS = [
+      { id: 'unicorn', icon: '🦄', name: 'Sparkle Unicorn', price: 0 },
+      { id: 'rocket', icon: '🚀', name: 'Star Rocket', price: 0 },
+      { id: 'dragon', icon: '🐉', name: 'Mint Dragon', price: 20 },
+      { id: 'mermaid', icon: '🧜‍♀️', name: 'Pearl Mermaid', price: 25 },
+      { id: 'robot', icon: '🤖', name: 'Clean-Bot', price: 30 },
+      { id: 'crown', icon: '👸', name: 'Royal Smile', price: 40 },
+      { id: 'astro', icon: '🧑‍🚀', name: 'Astro Hero', price: 40 },
+      { id: 'cat', icon: '🐱', name: 'Bubble Kitty', price: 20 },
+      { id: 'dino', icon: '🦖', name: 'T-Rex Shine', price: 35 }
+    ];
+
+    // State Management
+    function getDefaultState() {
+      return {
+        activeIndex: 0,
+        muted: false,
+        profiles: [
+          {
+            name: 'Lilah',
+            theme: 'squishy',
+            avatar: '🦄',
+            coins: 0,
+            totalCoins: 0,
+            sessions: 0,
+            dailyLog: {},
+            badges: [],
+            unlocked: ['unicorn', 'rocket']
+          },
+          {
+            name: 'Josh',
+            theme: 'galaxy',
+            avatar: '🚀',
+            coins: 0,
+            totalCoins: 0,
+            sessions: 0,
+            dailyLog: {},
+            badges: [],
+            unlocked: ['unicorn', 'rocket']
+          }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed.profiles || parsed.profiles.length < 2) return getDefaultState();
+        return parsed;
+      } catch (e) {
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    let state = loadState();
+    let selectedSession = new Date().getHours() < 12 ? 'am' : 'pm';
+    let remainingSeconds = TOTAL_SECONDS;
+    let timerInterval = null;
+    let isRunning = false;
+    let lastQuadrant = -1;
+    let audioCtx = null;
+
+    function getActiveProfile() {
+      return state.profiles[state.activeIndex];
+    }
+
+    function getDateKey(dateObj = new Date()) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // Calculate true twice-daily streak
+    function getStreakInfo(profile) {
+      const log = profile.dailyLog || {};
+      const today = new Date();
+      const todayKey = getDateKey(today);
+      const todayEntry = log[todayKey] || {};
+      const todayDoneBoth = !!(todayEntry.am && todayEntry.pm);
+      const todayDoneOne = !!(todayEntry.am || todayEntry.pm);
+
+      let streak = 0;
+      const cursor = new Date(today);
+      if (!todayDoneBoth) {
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      while (true) {
+        const key = getDateKey(cursor);
+        const entry = log[key];
+        if (entry && entry.am && entry.pm) {
+          streak++;
+          cursor.setDate(cursor.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+
+      let nudge = '';
+      if (todayDoneBoth) {
+        nudge = '🎉 Awesome! Both Morning & Night are done today!';
+      } else if (todayEntry.am && !todayEntry.pm) {
+        nudge = '☀️ Morning done! Brush tonight to keep your double streak going!';
+      } else if (!todayEntry.am && todayEntry.pm) {
+        nudge = '🌙 Night done! Remember to brush in the morning too!';
+      } else {
+        nudge = '🪥 Brush Morning & Night today to earn +10 bonus coins!';
+      }
+
+      return { streak, todayDoneBoth, todayDoneOne, nudge };
+    }
+
+    // Web Audio Chimes
+    function playChime(type) {
+      if (state.muted) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        const notes = type === 'win'
+          ? [523.25, 659.25, 783.99, 1046.5]
+          : type === 'switch'
+          ? [587.33, 783.99]
+          : [440];
+
+        notes.forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.12);
+          gain.gain.setValueAtTime(0.18, now + i * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.35);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.12);
+          osc.stop(now + i * 0.12 + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    // Toast Helper
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    // Confetti Effect
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#f472b6', '#38bdf8', '#facc15', '#4ade80', '#fb7185', '#a78bfa'];
+      const pieces = Array.from({ length: 90 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * 120,
+        r: 5 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vx: (Math.random() - 0.5) * 6,
+        vy: 3 + Math.random() * 5,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.2
+      }));
+
+      let frames = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vr;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 1.4);
+          ctx.restore();
+        });
+        frames++;
+        if (frames < 130) {
+          requestAnimationFrame(draw);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      draw();
+    }
+
+    // Complete Brushing Session
+    function completeSession(isPreview = false) {
+      stopTimer();
+      remainingSeconds = 0;
+      updateTimerUI();
+      playChime('win');
+      launchConfetti();
+
+      const p = getActiveProfile();
+      const todayKey = getDateKey();
+      if (!p.dailyLog) p.dailyLog = {};
+      if (!p.dailyLog[todayKey]) p.dailyLog[todayKey] = { am: false, pm: false };
+
+      const alreadyDone = p.dailyLog[todayKey][selectedSession];
+      let earned = 10;
+      let bonusMsg = '';
+
+      if (!isPreview) {
+        p.sessions = (p.sessions || 0) + 1;
+        p.dailyLog[todayKey][selectedSession] = true;
+        if (!alreadyDone && p.dailyLog[todayKey].am && p.dailyLog[todayKey].pm) {
+          earned += 10;
+          bonusMsg = ' (+10 Double-Day Bonus!)';
+        }
+        p.coins += earned;
+        p.totalCoins = (p.totalCoins || 0) + earned;
+        checkBadges(p);
+        saveState();
+        renderAll();
+      }
+
+      document.getElementById('quadrantLabel').textContent = '✨ Sparkly Clean! Great Job!';
+      showToast(
+        isPreview
+          ? `🎉 Preview: +${earned} coins for ${p.name}!`
+          : `🎉 ${p.name} earned +${earned} coins${bonusMsg}`
+      );
+    }
+
+    function checkBadges(p) {
+      if (!p.badges) p.badges = [];
+      const add = (id) => {
+        if (!p.badges.includes(id)) {
+          p.badges.push(id);
+        }
+      };
+      const { streak } = getStreakInfo(p);
+      const anyDouble = Object.values(p.dailyLog || {}).some(d => d.am && d.pm);
+      if (p.sessions >= 1) add('first_brush');
+      if (anyDouble) add('double_trouble');
+      if (streak >= 3) add('streak_3');
+      if (streak >= 7) add('streak_7');
+      if ((p.totalCoins || 0) >= 50) add('coin_50');
+      if ((p.unlocked || []).length > 2) add('shopper');
+    }
+
+    // Timer Logic
+    function updateTimerUI() {
+      const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, '0');
+      const secs = String(remainingSeconds % 60).padStart(2, '0');
+      document.getElementById('timerDisplay').textContent = `${mins}:${secs}`;
+
+      const elapsed = TOTAL_SECONDS - remainingSeconds;
+      const pct = Math.min(100, (elapsed / TOTAL_SECONDS) * 100);
+      document.getElementById('progressBar').style.width = `${pct}%`;
+
+      const currentQuad = Math.min(3, Math.floor(elapsed / QUADRANT_SECONDS));
+
+      // Update SVG monsters & quadrant highlights
+      for (let q = 0; q < 4; q++) {
+        const quadGroup = document.getElementById(`quad${q}`);
+        const rect = quadGroup.querySelector('rect');
+        if (isRunning && q === currentQuad && remainingSeconds > 0) {
+          rect.setAttribute('stroke', 'var(--accent)');
+          rect.classList.add('quadrant-active');
+        } else {
+          rect.setAttribute('stroke', 'transparent');
+          rect.classList.remove('quadrant-active');
+        }
+
+        const monsters = quadGroup.querySelectorAll('.monster');
+        const cleaned = elapsed >= (q + 1) * QUADRANT_SECONDS || remainingSeconds === 0;
+        monsters.forEach(m => m.classList.toggle('cleaned', cleaned));
+      }
+
+      if (isRunning && remainingSeconds > 0) {
+        document.getElementById('quadrantLabel').textContent = `Brush: ${QUADRANT_NAMES[currentQuad]}`;
+        if (currentQuad !== lastQuadrant && lastQuadrant !== -1) {
+          playChime('switch');
+        }
+        lastQuadrant = currentQuad;
+      } else if (remainingSeconds === TOTAL_SECONDS) {
+        document.getElementById('quadrantLabel').textContent = 'Ready to defeat plaque monsters!';
+      }
+
+      document.getElementById('startPauseBtn').textContent =
+        isRunning ? '⏸️ Pause' : remainingSeconds === 0 ? '▶️ Brush Again' : '▶️ Start Brushing';
+    }
+
+    function startTimer() {
+      if (remainingSeconds === 0) {
+        remainingSeconds = TOTAL_SECONDS;
+        lastQuadrant = -1;
+      }
+      isRunning = true;
+      playChime('start');
+      updateTimerUI();
+      timerInterval = setInterval(() => {
+        remainingSeconds--;
+        if (remainingSeconds <= 0) {
+          completeSession(false);
+        } else {
+          updateTimerUI();
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      isRunning = false;
+      clearInterval(timerInterval);
+      timerInterval = null;
+      updateTimerUI();
+    }
+
+    function resetTimer() {
+      stopTimer();
+      remainingSeconds = TOTAL_SECONDS;
+      lastQuadrant = -1;
+      updateTimerUI();
+    }
+
+    // Rendering
+    function renderWeekStrip(profile) {
+      const strip = document.getElementById('weekStrip');
+      strip.innerHTML = '';
+      const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const key = getDateKey(d);
+        const entry = (profile.dailyLog && profile.dailyLog[key]) || {};
+        const both = entry.am && entry.pm;
+
+        const cell = document.createElement('div');
+        cell.className = `rounded-2xl p-1.5 sm:p-2 text-center border-2 transition ${
+          both
+            ? 'border-emerald-400 bg-emerald-500/20'
+            : i === 0
+            ? 'border-current/30 bg-black/10'
+            : 'border-transparent bg-black/5'
+        }`;
+        cell.innerHTML = `
+          <div class="text-[10px] sm:text-xs font-bold opacity-80">${dayLabels[d.getDay()]}</div>
+          <div class="flex justify-center gap-0.5 text-xs sm:text-sm mt-1">
+            <span class="${entry.am ? 'opacity-100' : 'opacity-25'}">☀️</span>
+            <span class="${entry.pm ? 'opacity-100' : 'opacity-25'}">🌙</span>
+          </div>
+        `;
+        strip.appendChild(cell);
+      }
+    }
+
+    function renderBadges(profile) {
+      const grid = document.getElementById('badgesGrid');
+      grid.innerHTML = '';
+      const unlocked = profile.badges || [];
+      document.getElementById('badgeSummary').textContent = `${unlocked.length} / ${BADGES.length}`;
+      BADGES.forEach(b => {
+        const has = unlocked.includes(b.id);
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-3 sm:p-4 text-center border-2 transition ${
+          has ? 'pill-soft border-current/20 shadow-sm' : 'bg-black/5 border-transparent opacity-55'
+        }`;
+        card.innerHTML = `
+          <div class="text-3xl sm:text-4xl mb-1 ${has ? '' : 'grayscale'}">${b.icon}</div>
+          <div class="font-bold text-sm sm:text-base">${b.name}</div>
+          <div class="text-xs opacity-80">${b.desc}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderShop(profile) {
+      const grid = document.getElementById('shopGrid');
+      grid.innerHTML = '';
+      document.getElementById('shopCoins').textContent = profile.coins;
+      const unlocked = profile.unlocked || [];
+
+      SHOP_ITEMS.forEach(item => {
+        const isUnlocked = unlocked.includes(item.id);
+        const isEquipped = profile.avatar === item.icon;
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl p-3 sm:p-4 text-center bg-black/5 border-2 border-transparent flex flex-col items-center justify-between gap-2';
+
+        const btnLabel = isEquipped ? '✓ Equipped' : isUnlocked ? 'Equip' : `🪙 ${item.price}`;
+        const btnClass = isEquipped
+          ? 'bg-emerald-500 text-white'
+          : isUnlocked
+          ? 'pill-soft font-bold'
+          : 'btn-accent';
+
+        card.innerHTML = `
+          <div class="text-4xl sm:text-5xl">${item.icon}</div>
+          <div class="font-bold text-sm">${item.name}</div>
+          <button class="w-full py-1.5 rounded-xl text-xs sm:text-sm font-bold ${btnClass}">${btnLabel}</button>
+        `;
+
+        card.querySelector('button').addEventListener('click', () => {
+          if (isEquipped) return;
+          if (isUnlocked) {
+            profile.avatar = item.icon;
+            saveState();
+            renderAll();
+            showToast(`${profile.name} equipped ${item.icon}!`);
+          } else if (profile.coins >= item.price) {
+            profile.coins -= item.price;
+            profile.unlocked.push(item.id);
+            profile.avatar = item.icon;
+            checkBadges(profile);
+            playChime('win');
+            launchConfetti();
+            saveState();
+            renderAll();
+            showToast(`🎉 Unlocked ${item.name}!`);
+          } else {
+            showToast(`Need ${item.price - profile.coins} more coins!`);
+          }
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function renderAll() {
+      const p = getActiveProfile();
+      document.body.setAttribute('data-theme', p.theme);
+      document.body.setAttribute('data-time', selectedSession);
+
+      document.getElementById('themeIcon').textContent = p.theme === 'galaxy' ? '🚀' : '🦄';
+      document.getElementById('themeLabel').textContent = p.theme === 'galaxy' ? 'Galaxy Defender' : 'Squishy Sparkle';
+      document.getElementById('greetingBanner').textContent =
+        selectedSession === 'am'
+          ? `Rise & Shine, ${p.name}! ☀️`
+          : `Sleepy Smile Time, ${p.name}! 🌙`;
+      document.getElementById('soundToggleBtn').textContent = state.muted ? '🔇' : '🔊';
+
+      // AM / PM pill styling
+      const amBtn = document.getElementById('amBtn');
+      const pmBtn = document.getElementById('pmBtn');
+      amBtn.className = `px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all ${
+        selectedSession === 'am' ? 'bg-amber-300 text-slate-900 shadow-sm' : 'opacity-70'
+      }`;
+      pmBtn.className = `px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all ${
+        selectedSession === 'pm' ? 'bg-indigo-500 text-white shadow-sm' : 'opacity-70'
+      }`;
+
+      // Profiles
+      state.profiles.forEach((prof, idx) => {
+        const info = getStreakInfo(prof);
+        document.getElementById(`pAvatar${idx}`).textContent = prof.avatar;
+        document.getElementById(`pName${idx}`).textContent = prof.name;
+        document.getElementById(`pMeta${idx}`).textContent = `${info.streak}d streak • 🪙 ${prof.coins}`;
+        document.getElementById(`profileBtn${idx}`).classList.toggle('active', idx === state.activeIndex);
+      });
+
+      const streakInfo = getStreakInfo(p);
+      document.getElementById('streakCount').textContent = streakInfo.streak;
+      document.getElementById('coinCount').textContent = p.coins;
+      document.getElementById('streakNudge').textContent = streakInfo.nudge;
+
+      renderWeekStrip(p);
+      renderBadges(p);
+      renderShop(p);
+      updateTimerUI();
+    }
+
+    // Event Listeners
+    document.getElementById('amBtn').addEventListener('click', () => {
+      selectedSession = 'am';
+      renderAll();
+    });
+    document.getElementById('pmBtn').addEventListener('click', () => {
+      selectedSession = 'pm';
+      renderAll();
+    });
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      state.muted = !state.muted;
+      saveState();
+      renderAll();
+    });
+    document.getElementById('profileBtn0').addEventListener('click', () => {
+      state.activeIndex = 0;
+      resetTimer();
+      saveState();
+      renderAll();
+    });
+    document.getElementById('profileBtn1').addEventListener('click', () => {
+      state.activeIndex = 1;
+      resetTimer();
+      saveState();
+      renderAll();
+    });
+    document.getElementById('startPauseBtn').addEventListener('click', () => {
+      if (isRunning) stopTimer();
+      else startTimer();
+    });
+    document.getElementById('resetBtn').addEventListener('click', resetTimer);
+    document.getElementById('testCelebrateBtn').addEventListener('click', () => completeSession(true));
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        ['timer', 'badges', 'shop'].forEach(t => {
+          document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        });
+      });
+    });
+
+    // Edit Name Modal
+    const editModal = document.getElementById('editModal');
+    const editNameInput = document.getElementById('editNameInput');
+    document.getElementById('editNameBtn').addEventListener('click', () => {
+      editNameInput.value = getActiveProfile().name;
+      editModal.classList.remove('hidden');
+      editModal.classList.add('flex');
+      editNameInput.focus();
+    });
+    document.getElementById('cancelEditBtn').addEventListener('click', () => {
+      editModal.classList.add('hidden');
+      editModal.classList.remove('flex');
+    });
+    document.getElementById('saveEditBtn').addEventListener('click', () => {
+      const val = editNameInput.value.trim();
+      if (val) {
+        getActiveProfile().name = val;
+        saveState();
+        renderAll();
+      }
+      editModal.classList.add('hidden');
+      editModal.classList.remove('flex');
+    });
+
+    // Initial Render
+    window.addEventListener('load', () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>
