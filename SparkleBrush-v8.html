@@ -1,0 +1,1884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SparkleBrush — Lilah & Josh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-grad-start: #fef08a;
+      --bg-grad-mid: #bae6fd;
+      --bg-grad-end: #fed7aa;
+      --accent: #fb7185;
+      --accent-dark: #e11d48;
+      --accent-soft: #ffe4e6;
+      --card-bg: rgba(255, 255, 255, 0.94);
+      --card-border: rgba(255, 255, 255, 0.7);
+      --text-main: #1e293b;
+      --text-muted: #475569;
+    }
+
+    body[data-theme="squishy"] {
+      --accent: #f472b6;
+      --accent-dark: #db2777;
+      --accent-soft: rgba(244, 114, 182, 0.2);
+    }
+
+    body[data-theme="galaxy"] {
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --accent-soft: rgba(56, 189, 248, 0.2);
+    }
+
+    /* Morning (AM) Theme */
+    body[data-time="am"] {
+      --bg-grad-start: #fef08a;
+      --bg-grad-mid: #bae6fd;
+      --bg-grad-end: #fed7aa;
+      --card-bg: rgba(255, 255, 255, 0.94);
+      --card-border: rgba(255, 255, 255, 0.85);
+      --text-main: #1e293b;
+      --text-muted: #475569;
+    }
+    body[data-time="am"][data-theme="squishy"] {
+      --accent: #fb7185;
+      --accent-dark: #e11d48;
+      --accent-soft: #ffe4e6;
+    }
+    body[data-time="am"][data-theme="galaxy"] {
+      --accent: #0ea5e9;
+      --accent-dark: #0369a1;
+      --accent-soft: #e0f2fe;
+    }
+
+    /* Night (PM) Theme */
+    body[data-time="pm"] {
+      --bg-grad-start: #1e1b4b;
+      --bg-grad-mid: #312e81;
+      --bg-grad-end: #0f172a;
+      --card-bg: rgba(30, 41, 59, 0.88);
+      --card-border: rgba(148, 163, 184, 0.25);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+    }
+    body[data-time="pm"][data-theme="squishy"] {
+      --accent: #f472b6;
+      --accent-dark: #be185d;
+      --accent-soft: rgba(244, 114, 182, 0.22);
+    }
+    body[data-time="pm"][data-theme="galaxy"] {
+      --accent: #facc15;
+      --accent-dark: #ca8a04;
+      --accent-soft: rgba(250, 204, 21, 0.22);
+    }
+
+    * {
+      font-family: 'Fredoka', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+      /* It's an app, not a document: long-press must never select text
+         or pop up Copy / Select all, especially on hold-to-switch. */
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    input, textarea {
+      -webkit-user-select: text;
+      user-select: text;
+      -webkit-touch-callout: default;
+    }
+    button, summary, label {
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    /* Visible feedback while holding AM/PM to switch */
+    .holding {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+      transform: scale(0.94);
+    }
+
+    body {
+      margin: 0;
+      background: linear-gradient(135deg, var(--bg-grad-start), var(--bg-grad-mid), var(--bg-grad-end));
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.5s ease, color 0.3s ease;
+    }
+
+    .app-card {
+      background: var(--card-bg);
+      border: 2px solid var(--card-border);
+      backdrop-filter: blur(12px);
+      transition: background 0.4s ease, border-color 0.4s ease;
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #ffffff;
+      border-bottom: 4px solid var(--accent-dark);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    body[data-time="pm"][data-theme="galaxy"] .btn-accent {
+      color: #0f172a;
+    }
+    .btn-accent:hover {
+      filter: brightness(1.06);
+    }
+    .btn-accent:active {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+    }
+
+    .pill-soft {
+      background: var(--accent-soft);
+      color: var(--text-main);
+    }
+
+    /* Ambient Morning & Night Background Scenery */
+    .ambient-sky {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+    body[data-time="am"] .night-el { display: none; }
+    body[data-time="pm"] .morning-el { display: none; }
+
+    @keyframes floaty {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    @keyframes driftSlow {
+      0%, 100% { transform: translateX(0px) translateY(0px); }
+      50% { transform: translateX(22px) translateY(-8px); }
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.35; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.18); }
+    }
+    @keyframes monsterWobble {
+      0%, 100% { transform: translateY(0) rotate(-3deg) scale(1); }
+      50% { transform: translateY(-3px) rotate(3deg) scale(1.05); }
+    }
+    @keyframes pulseRing {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 1; }
+    }
+
+    .animate-floaty { animation: floaty 3.2s ease-in-out infinite; }
+    .sky-drift { animation: driftSlow 7s ease-in-out infinite; }
+    .sky-twinkle { animation: twinkle 2.8s ease-in-out infinite; }
+
+    .monster {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: monsterWobble 1.6s ease-in-out infinite;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    .monster.cleaned {
+      opacity: 0;
+      transform: scale(0.1) rotate(90deg);
+      pointer-events: none;
+    }
+
+    .quadrant-active {
+      animation: pulseRing 0.9s ease-in-out infinite;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+    body[data-time="pm"][data-theme="galaxy"] .tab-btn.active {
+      color: #0f172a;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    }
+    .quad-dot { width: 14px; height: 14px; border-radius: 9999px; background: rgba(0,0,0,0.18); display: inline-block; }
+    .quad-dot.current { background: var(--accent); transform: scale(1.35); }
+    .quad-dot.done { background: #22c55e; }
+    #togetherBtn[aria-pressed="true"] { background: #22c55e; color: #fff; }
+    .profile-chip.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+      transform: scale(1.03);
+    }
+  </style>
+</head>
+<body data-theme="squishy" data-time="am" class="pb-14">
+
+  <!-- Ambient Morning (Sun/Clouds) & Night (Moon/Stars) Background -->
+  <div class="ambient-sky" aria-hidden="true">
+    <div class="morning-el fixed top-6 right-6 text-5xl sm:text-6xl opacity-75 animate-floaty">☀️</div>
+    <div class="morning-el fixed top-24 left-6 text-4xl sm:text-5xl opacity-65 sky-drift">☁️</div>
+    <div class="morning-el fixed bottom-16 right-10 text-4xl opacity-55 sky-drift" style="animation-delay: -3s;">☁️</div>
+
+    <div class="night-el fixed top-6 right-6 text-5xl sm:text-6xl opacity-90 animate-floaty">🌙</div>
+    <div class="night-el fixed top-16 left-8 text-2xl opacity-80 sky-twinkle">✨</div>
+    <div class="night-el fixed top-40 right-16 text-xl opacity-75 sky-twinkle" style="animation-delay: -1.1s;">⭐</div>
+    <div class="night-el fixed bottom-24 left-8 text-2xl opacity-75 sky-twinkle" style="animation-delay: -2s;">✨</div>
+    <div class="night-el fixed bottom-12 right-12 text-lg opacity-70 sky-twinkle" style="animation-delay: -0.6s;">⭐</div>
+  </div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-2xl bg-slate-900/95 text-white font-semibold shadow-2xl border-2 border-white/20 text-center max-w-[90vw]"></div>
+
+  <!-- Edit Name Modal -->
+  <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div class="app-card rounded-3xl p-6 w-full max-w-sm shadow-2xl space-y-4">
+      <h3 class="text-xl font-bold">Edit Profile Name</h3>
+      <input id="editNameInput" type="text" maxlength="16" class="w-full px-4 py-3 rounded-2xl border-2 border-slate-300 text-slate-900 font-semibold focus:outline-none focus:border-pink-400" placeholder="Enter name" />
+      <div class="flex gap-2 justify-end">
+        <button id="cancelEditBtn" class="px-4 py-2 rounded-2xl bg-slate-200 text-slate-800 font-semibold">Cancel</button>
+        <button id="saveEditBtn" class="btn-accent px-5 py-2 rounded-2xl font-bold">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Device Identity Modal: asked once per device -->
+  <div id="deviceModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div class="app-card rounded-3xl p-6 w-full max-w-sm shadow-2xl space-y-4 text-center">
+      <div class="text-4xl">🪥</div>
+      <h3 class="text-xl font-bold">Who uses this device?</h3>
+      <p class="text-sm font-semibold opacity-80">This is asked once. Progress syncs between devices either way.</p>
+      <div class="space-y-2">
+        <button id="deviceBtn0" class="btn-accent w-full px-5 py-3 rounded-2xl font-bold">🦄 Lilah's tablet</button>
+        <button id="deviceBtn1" class="btn-accent w-full px-5 py-3 rounded-2xl font-bold">🚀 Josh's tablet</button>
+        <button id="deviceBtnGrown" class="w-full px-5 py-3 rounded-2xl bg-black/10 hover:bg-black/20 font-bold">👨‍👩‍👧‍👦 Grown-up phone</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="relative z-10 max-w-3xl mx-auto px-3 sm:px-6 pt-4 space-y-4">
+
+    <!-- Header -->
+    <header class="app-card rounded-3xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v8</span></h1>
+          <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
+          <span id="syncStatus" class="inline-block mt-1 px-2 py-0.5 rounded-full pill-soft text-[11px] font-bold">📴 Local only</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- AM / PM Session Toggle -->
+        <div class="flex items-center bg-black/10 p-1 rounded-full">
+          <button id="amBtn" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all">☀️ AM</button>
+          <button id="pmBtn" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all">🌙 PM</button>
+        </div>
+        <!-- Sound Toggle -->
+        <button id="soundToggleBtn" title="Toggle Sound" class="w-10 h-10 rounded-full pill-soft flex items-center justify-center text-lg font-bold shadow-sm">🔊</button>
+      </div>
+    </header>
+
+    <!-- Profile Switcher -->
+    <section class="grid grid-cols-2 gap-3">
+      <button id="profileBtn0" class="profile-chip app-card rounded-3xl p-3 sm:p-4 flex items-center gap-3 shadow-lg border-2 border-transparent text-left transition-all">
+        <span id="pAvatar0" class="text-3xl sm:text-4xl">🦄</span>
+        <div class="min-w-0 flex-1">
+          <div id="pName0" class="font-bold text-base sm:text-lg truncate">Lilah</div>
+          <div id="pMeta0" class="text-xs opacity-75 font-semibold">0 day streak • 🪙 0</div>
+        </div>
+      </button>
+      <button id="profileBtn1" class="profile-chip app-card rounded-3xl p-3 sm:p-4 flex items-center gap-3 shadow-lg border-2 border-transparent text-left transition-all">
+        <span id="pAvatar1" class="text-3xl sm:text-4xl">🚀</span>
+        <div class="min-w-0 flex-1">
+          <div id="pName1" class="font-bold text-base sm:text-lg truncate">Josh</div>
+          <div id="pMeta1" class="text-xs opacity-75 font-semibold">0 day streak • 🪙 0</div>
+        </div>
+      </button>
+    </section>
+
+    <!-- Weekly Race: head-to-head, resets every Monday -->
+    <section class="app-card rounded-3xl p-4 shadow-xl space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base sm:text-lg font-bold">🏆 Weekly Race</h2>
+        <span id="championLabel" class="text-xs sm:text-sm font-bold pill-soft px-3 py-1 rounded-full"></span>
+      </div>
+      <div id="raceRows" class="space-y-3"></div>
+      <p id="raceMessage" class="text-sm font-bold text-center"></p>
+      <p id="teamMessage" class="text-xs sm:text-sm font-semibold opacity-85 text-center"></p>
+      <p class="text-xs font-semibold opacity-60 text-center">Every brush = 1 point. New race every Monday. Brushing together scores a point each — the race is won by who shows up when the other doesn't!</p>
+    </section>
+
+    <!-- Stats & 7-Day Twice-Daily Streak Strip -->
+    <section class="app-card rounded-3xl p-4 shadow-xl space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-3 py-1 rounded-full pill-soft text-xs sm:text-sm font-bold">
+            <span id="themeIcon">🦄</span> <span id="themeLabel">Squishy Sparkle</span>
+          </span>
+          <button id="editNameBtn" class="px-3 py-1 rounded-full bg-black/10 text-xs font-semibold hover:bg-black/20 transition">✏️ Edit Name</button>
+        </div>
+        <div class="flex items-center gap-3 text-sm sm:text-base font-bold">
+          <span>🔥 <span id="streakCount">0</span>d</span>
+          <span title="Brushes in the last 7 days">🗓️ <span id="weekTotal">0/14</span></span>
+          <span>🪙 <span id="coinCount">0</span></span>
+        </div>
+      </div>
+
+      <p id="streakNudge" class="text-xs sm:text-sm font-semibold opacity-90"></p>
+
+      <!-- 7-Day AM/PM Streak Grid -->
+      <div id="weekStrip" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="app-card rounded-2xl p-1.5 shadow-lg grid grid-cols-4 gap-1.5">
+      <button data-tab="timer" class="tab-btn active py-2 rounded-xl font-bold text-xs sm:text-base transition-all">⏱️ Timer</button>
+      <button data-tab="progress" class="tab-btn py-2 rounded-xl font-bold text-xs sm:text-base transition-all">👀 Progress</button>
+      <button data-tab="badges" class="tab-btn py-2 rounded-xl font-bold text-xs sm:text-base transition-all">🏅 Badges</button>
+      <button data-tab="shop" class="tab-btn py-2 rounded-xl font-bold text-xs sm:text-base transition-all">🛍️ Shop</button>
+    </nav>
+
+    <!-- TAB: Timer -->
+    <main id="tab-timer" class="app-card rounded-3xl p-4 sm:p-6 shadow-xl space-y-5">
+      <div class="text-center space-y-1">
+        <div id="quadrantLabel" class="text-lg sm:text-xl font-bold">Ready to defeat plaque monsters!</div>
+        <div id="coachLine" class="text-sm sm:text-base font-semibold opacity-85 min-h-[1.5rem]">Two minutes, morning and night. You can do it!</div>
+        <div class="flex justify-center gap-2 pt-1" aria-hidden="true">
+          <span class="quad-dot" id="dot0"></span><span class="quad-dot" id="dot1"></span><span class="quad-dot" id="dot2"></span><span class="quad-dot" id="dot3"></span>
+        </div>
+        <div id="timerDisplay" class="text-5xl sm:text-6xl font-bold tracking-wider tabular-nums">02:00</div>
+        <div class="w-full max-w-md mx-auto h-3 rounded-full bg-black/15 overflow-hidden mt-2">
+          <div id="progressBar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background: var(--accent);"></div>
+        </div>
+      </div>
+
+      <!-- 4-Quadrant SVG Mouth with Animated Plaque Monsters -->
+      <div class="flex justify-center">
+        <svg id="mouthSvg" viewBox="0 0 320 220" class="w-full max-w-[340px] h-auto select-none">
+          <!-- Lips / Mouth Base -->
+          <rect x="10" y="10" width="300" height="200" rx="95" fill="#fb7185" stroke="#be123c" stroke-width="6" />
+          <rect x="26" y="26" width="268" height="168" rx="80" fill="#881337" />
+
+          <!-- Tongue -->
+          <ellipse cx="160" cy="148" rx="74" ry="34" fill="#f43f5e" opacity="0.8" />
+
+          <!-- Top-Left Quadrant (0) -->
+          <g id="quad0">
+            <rect x="44" y="42" width="110" height="58" rx="18" fill="none" stroke="transparent" stroke-width="4" />
+            <rect x="52" y="48" width="22" height="36" rx="8" fill="#ffffff" />
+            <rect x="78" y="48" width="22" height="38" rx="8" fill="#ffffff" />
+            <rect x="104" y="48" width="22" height="40" rx="8" fill="#ffffff" />
+            <rect x="130" y="48" width="22" height="42" rx="8" fill="#ffffff" />
+            <!-- Plaque Monsters Q0 -->
+            <g class="monster" data-quad="0">
+              <circle cx="89" cy="68" r="11" fill="#84cc16" stroke="#365314" stroke-width="2" />
+              <circle cx="85" cy="65" r="2" fill="#0f172a" />
+              <circle cx="93" cy="65" r="2" fill="#0f172a" />
+              <path d="M84 72 Q89 76 94 72" stroke="#0f172a" stroke-width="2" fill="none" />
+            </g>
+            <g class="monster" data-quad="0" style="animation-delay: -0.4s;">
+              <circle cx="132" cy="72" r="9" fill="#a3e635" stroke="#365314" stroke-width="2" />
+              <circle cx="129" cy="70" r="1.8" fill="#0f172a" />
+              <circle cx="135" cy="70" r="1.8" fill="#0f172a" />
+            </g>
+          </g>
+
+          <!-- Top-Right Quadrant (1) -->
+          <g id="quad1">
+            <rect x="166" y="42" width="110" height="58" rx="18" fill="none" stroke="transparent" stroke-width="4" />
+            <rect x="168" y="48" width="22" height="42" rx="8" fill="#ffffff" />
+            <rect x="194" y="48" width="22" height="40" rx="8" fill="#ffffff" />
+            <rect x="220" y="48" width="22" height="38" rx="8" fill="#ffffff" />
+            <rect x="246" y="48" width="22" height="36" rx="8" fill="#ffffff" />
+            <!-- Plaque Monsters Q1 -->
+            <g class="monster" data-quad="1" style="animation-delay: -0.2s;">
+              <circle cx="198" cy="70" r="11" fill="#84cc16" stroke="#365314" stroke-width="2" />
+              <circle cx="194" cy="67" r="2" fill="#0f172a" />
+              <circle cx="202" cy="67" r="2" fill="#0f172a" />
+              <path d="M193 74 Q198 78 203 74" stroke="#0f172a" stroke-width="2" fill="none" />
+            </g>
+            <g class="monster" data-quad="1" style="animation-delay: -0.7s;">
+              <circle cx="242" cy="68" r="9" fill="#a3e635" stroke="#365314" stroke-width="2" />
+              <circle cx="239" cy="66" r="1.8" fill="#0f172a" />
+              <circle cx="245" cy="66" r="1.8" fill="#0f172a" />
+            </g>
+          </g>
+
+          <!-- Bottom-Left Quadrant (2) -->
+          <g id="quad2">
+            <rect x="44" y="120" width="110" height="58" rx="18" fill="none" stroke="transparent" stroke-width="4" />
+            <rect x="52" y="136" width="22" height="36" rx="8" fill="#ffffff" />
+            <rect x="78" y="134" width="22" height="38" rx="8" fill="#ffffff" />
+            <rect x="104" y="132" width="22" height="40" rx="8" fill="#ffffff" />
+            <rect x="130" y="130" width="22" height="42" rx="8" fill="#ffffff" />
+            <!-- Plaque Monsters Q2 -->
+            <g class="monster" data-quad="2" style="animation-delay: -0.5s;">
+              <circle cx="88" cy="152" r="10" fill="#84cc16" stroke="#365314" stroke-width="2" />
+              <circle cx="84" cy="149" r="2" fill="#0f172a" />
+              <circle cx="92" cy="149" r="2" fill="#0f172a" />
+            </g>
+            <g class="monster" data-quad="2" style="animation-delay: -0.9s;">
+              <circle cx="132" cy="150" r="10" fill="#a3e635" stroke="#365314" stroke-width="2" />
+              <circle cx="128" cy="147" r="2" fill="#0f172a" />
+              <circle cx="136" cy="147" r="2" fill="#0f172a" />
+            </g>
+          </g>
+
+          <!-- Bottom-Right Quadrant (3) -->
+          <g id="quad3">
+            <rect x="166" y="120" width="110" height="58" rx="18" fill="none" stroke="transparent" stroke-width="4" />
+            <rect x="168" y="130" width="22" height="42" rx="8" fill="#ffffff" />
+            <rect x="194" y="132" width="22" height="40" rx="8" fill="#ffffff" />
+            <rect x="220" y="134" width="22" height="38" rx="8" fill="#ffffff" />
+            <rect x="246" y="136" width="22" height="36" rx="8" fill="#ffffff" />
+            <!-- Plaque Monsters Q3 -->
+            <g class="monster" data-quad="3" style="animation-delay: -0.3s;">
+              <circle cx="196" cy="150" r="10" fill="#84cc16" stroke="#365314" stroke-width="2" />
+              <circle cx="192" cy="147" r="2" fill="#0f172a" />
+              <circle cx="200" cy="147" r="2" fill="#0f172a" />
+            </g>
+            <g class="monster" data-quad="3" style="animation-delay: -0.8s;">
+              <circle cx="240" cy="152" r="10" fill="#a3e635" stroke="#365314" stroke-width="2" />
+              <circle cx="236" cy="149" r="2" fill="#0f172a" />
+              <circle cx="244" cy="149" r="2" fill="#0f172a" />
+            </g>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Timer Controls -->
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button id="startPauseBtn" class="btn-accent px-8 py-3.5 rounded-2xl text-lg font-bold shadow-lg min-w-[160px]">▶️ Start Brushing</button>
+        <button id="resetBtn" class="px-5 py-3.5 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-base transition">🔄 Reset</button>
+      </div>
+
+      <!-- Brush Together: siblings brushing at the same time both get credit -->
+      <div id="togetherWrap" class="text-center pt-1 space-y-1">
+        <button id="togetherBtn" aria-pressed="false" class="px-5 py-2.5 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-sm sm:text-base transition">
+          👧👦 Brush together: OFF
+        </button>
+        <p class="text-xs font-semibold opacity-75">Brushing at the same time? Turn this on and both children get credit for one timer.</p>
+      </div>
+    </main>
+
+    <!-- TAB: Progress (both children side by side) -->
+    <section id="tab-progress" class="app-card rounded-3xl p-4 sm:p-6 shadow-xl hidden space-y-4">
+      <h2 class="text-xl font-bold text-center">👀 How are we both doing?</h2>
+      <div id="progressCards" class="grid grid-cols-2 gap-3"></div>
+      <div>
+        <h3 class="font-bold text-center mb-2">⚔️ Head to head</h3>
+        <div id="compareRows" class="space-y-1.5"></div>
+      </div>
+      <p class="text-xs font-semibold opacity-70 text-center">⭐ shows who's ahead in each one. Ties mean you're both brilliant.</p>
+    </section>
+
+    <!-- TAB: Badges -->
+    <section id="tab-badges" class="app-card rounded-3xl p-4 sm:p-6 shadow-xl hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xl font-bold">🏅 Sticker &amp; Badge Vault</h2>
+        <span id="badgeSummary" class="text-xs sm:text-sm font-bold pill-soft px-3 py-1 rounded-full">0 / 6</span>
+      </div>
+      <div id="badgesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+    </section>
+
+
+    <!-- TAB: Shop -->
+    <section id="tab-shop" class="app-card rounded-3xl p-4 sm:p-6 shadow-xl hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xl font-bold">🛍️ Avatar Shop</h2>
+        <span class="text-sm font-bold pill-soft px-3 py-1 rounded-full">🪙 <span id="shopCoins">0</span></span>
+      </div>
+      <div id="shopGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- Parent backup -->
+    <details id="grownUpsSection" class="app-card rounded-3xl p-4 shadow-xl text-center space-y-2">
+      <summary class="text-sm font-bold opacity-85 cursor-pointer">👨‍👩‍👧‍👦 Grown-ups (tap to open)</summary>
+      <p class="text-xs font-semibold opacity-75">Progress syncs between the children's tablets and this device when online, and is saved on-device when offline. A backup is still worth keeping.</p>
+      <div class="flex flex-wrap justify-center gap-2">
+        <button id="backupBtn" class="px-4 py-2 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-sm transition">⬇️ Back up progress</button>
+        <label class="px-4 py-2 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-sm transition cursor-pointer">⬆️ Restore backup<input id="restoreInput" type="file" accept="application/json,.json" class="hidden" /></label>
+      </div>
+      <hr class="border-black/10 my-2" />
+      <div class="text-sm font-bold opacity-85">🛠️ Fix streaks &amp; coins</div>
+      <p class="text-xs font-semibold opacity-75">Lost a streak while rebuilding, or a brush didn't get logged? Pick a child, then tap ☀️ / 🌙 on any day in the last 14 to switch it on or off. Streak, race and trophies update straight away. Streak fixes don't change coins.</p>
+      <div class="flex justify-center gap-2">
+        <button id="adminChild0" class="px-4 py-2 rounded-2xl font-bold text-sm transition"></button>
+        <button id="adminChild1" class="px-4 py-2 rounded-2xl font-bold text-sm transition"></button>
+      </div>
+      <p id="adminSummary" class="text-sm font-bold"></p>
+      <div id="adminGrid" class="grid grid-cols-7 gap-1.5"></div>
+      <div class="flex flex-wrap justify-center gap-2 pt-1">
+        <button id="fill3Btn" class="px-3 py-2 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-xs sm:text-sm transition">Fill last 3 days (both)</button>
+        <button id="fill7Btn" class="px-3 py-2 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-xs sm:text-sm transition">Fill last 7 days (both)</button>
+      </div>
+      <div class="flex items-center justify-center gap-2">
+        <span class="text-xs sm:text-sm font-bold opacity-85">Coins:</span>
+        <button id="coinMinusBtn" class="px-3 py-1.5 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-sm transition">−10</button>
+        <button id="coinPlusBtn" class="px-3 py-1.5 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-sm transition">+10</button>
+      </div>
+      <hr class="border-black/10 my-2" />
+      <div class="text-sm font-bold opacity-85">📱 This device</div>
+      <p id="deviceTypeLabel" class="text-xs font-semibold opacity-75"></p>
+      <div class="flex flex-wrap justify-center gap-2">
+        <button id="setDevice0" class="px-3 py-2 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-xs sm:text-sm transition"></button>
+        <button id="setDevice1" class="px-3 py-2 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-xs sm:text-sm transition"></button>
+        <button id="setDeviceGrown" class="px-3 py-2 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-xs sm:text-sm transition">👨‍👩‍👧‍👦 Grown-up phone</button>
+      </div>
+      <p class="text-xs font-semibold opacity-60">Tip: press and hold AM / PM to switch session — stops morning and night being done back-to-back.</p>
+    </details>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'sparklebrush_v2_josh_lilah';
+    const TOTAL_SECONDS = 120;
+    const QUADRANT_SECONDS = 30;
+    const COACH_PROMPTS = [
+      ['Gentle little circles…', 'Get right to the back teeth!', 'Monsters are fading — keep going!'],
+      ['Gentle little circles…', 'Fronts and backs of every tooth!', 'Nearly half way — brilliant!'],
+      ['Gentle little circles…', 'Right along the gum line, gently!', 'Monsters are fading — keep going!'],
+      ['Gentle little circles…', 'Back teeth again — nearly there!', 'Last few seconds… then spit, no rinsing!']
+    ];
+    const QUADRANT_NAMES = [
+      'Top-Left Teeth ↖️',
+      'Top-Right Teeth ↗️',
+      'Bottom-Left Teeth ↙️',
+      'Bottom-Right Teeth ↘️'
+    ];
+
+    const BADGES = [
+      { id: 'first_brush', icon: '✨', name: 'First Sparkle', desc: 'Finish 1 brushing session' },
+      { id: 'double_trouble', icon: '⚡', name: 'Double Trouble', desc: 'Complete AM & PM in 1 day' },
+      { id: 'streak_3', icon: '🔥', name: '3-Day Double', desc: '3-day twice-daily streak' },
+      { id: 'streak_7', icon: '👑', name: '7-Day Pro', desc: '7-day twice-daily streak' },
+      { id: 'coin_50', icon: '💰', name: 'Treasure Hunter', desc: 'Collect 50 total coins' },
+      { id: 'shopper', icon: '🎁', name: 'Style Star', desc: 'Unlock an avatar in the Shop' },
+      { id: 'streak_14', icon: '🌟', name: '14-Day Pro', desc: '14-day twice-daily streak' },
+      { id: 'coin_200', icon: '🏆', name: 'Coin Champion', desc: 'Collect 200 total coins' },
+      { id: 'sessions_50', icon: '💎', name: 'Sparkle Veteran', desc: 'Finish 50 brushing sessions' }
+    ];
+
+    const SHOP_ITEMS = [
+      { id: 'unicorn', icon: '🦄', name: 'Sparkle Unicorn', price: 0 },
+      { id: 'rocket', icon: '🚀', name: 'Star Rocket', price: 0 },
+      { id: 'dragon', icon: '🐉', name: 'Mint Dragon', price: 20 },
+      { id: 'mermaid', icon: '🧜‍♀️', name: 'Pearl Mermaid', price: 25 },
+      { id: 'robot', icon: '🤖', name: 'Clean-Bot', price: 30 },
+      { id: 'crown', icon: '👸', name: 'Royal Smile', price: 40 },
+      { id: 'astro', icon: '🧑‍🚀', name: 'Astro Hero', price: 40 },
+      { id: 'cat', icon: '🐱', name: 'Bubble Kitty', price: 20 },
+      { id: 'dino', icon: '🦖', name: 'T-Rex Shine', price: 35 },
+      { id: 'flamingo', icon: '🦩', name: 'Bubble Flamingo', price: 60 },
+      { id: 'octopus', icon: '🐙', name: 'Mint Octopus', price: 90 },
+      { id: 'rainbow', icon: '🌈', name: 'Rainbow Smile', price: 150 },
+      { id: 'ufo', icon: '🛸', name: 'Galaxy UFO', price: 220 }
+    ];
+
+    // State Management
+    function getDefaultState() {
+      return {
+        activeIndex: 0,
+        muted: false,
+        profiles: [
+          {
+            name: 'Lilah',
+            theme: 'squishy',
+            avatar: '🦄',
+            coins: 0,
+            totalCoins: 0,
+            sessions: 0,
+            dailyLog: {},
+            badges: [],
+            unlocked: ['unicorn', 'rocket']
+          },
+          {
+            name: 'Josh',
+            theme: 'galaxy',
+            avatar: '🚀',
+            coins: 0,
+            totalCoins: 0,
+            sessions: 0,
+            dailyLog: {},
+            badges: [],
+            unlocked: ['unicorn', 'rocket']
+          }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed.profiles || parsed.profiles.length < 2) return getDefaultState();
+        return parsed;
+      } catch (e) {
+        return getDefaultState();
+      }
+    }
+
+    function persistLocal() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+    function saveState() {
+      persistLocal();
+      queueSyncAfterSave();
+    }
+
+    let state = loadState();
+    let selectedSession = new Date().getHours() < 12 ? 'am' : 'pm';
+    let remainingSeconds = TOTAL_SECONDS;
+    let timerInterval = null;
+    let isRunning = false;
+    let lastQuadrant = -1;
+    let audioCtx = null;
+    let togetherMode = false;
+    let timerEndAt = null;
+    let wakeLock = null;
+
+
+    // ============================================================
+    // Cross-device sync (Firebase Realtime Database, per profile)
+    // sparklebrush/profiles/0 = Lilah, /1 = Josh.
+    // activeIndex and muted are device-local and never synced.
+    // If the API key placeholder is still in place or the SDK did
+    // not load, the app works fully locally.
+    // ============================================================
+    const FIREBASE_CONFIG = {
+      apiKey: '__FIREBASE_API_KEY__',
+      authDomain: 'kidchat-fc8ea.firebaseapp.com',
+      databaseURL: 'https://kidchat-fc8ea-default-rtdb.europe-west1.firebasedatabase.app',
+      projectId: 'kidchat-fc8ea',
+      messagingSenderId: '46220994377',
+      appId: '1:46220994377:web:5ac331bb8e108cbf5edc98'
+    };
+    const DEVICE_TYPE_KEY = 'sparklebrush_device_type';
+    const DEVICE_ID_KEY = 'sparklebrush_device_id';
+    const SYNC_META_KEY = 'sparklebrush_sync_meta_v1';
+
+    function getDeviceId() {
+      try {
+        let id = localStorage.getItem(DEVICE_ID_KEY);
+        if (!id) {
+          id = (window.crypto && crypto.randomUUID)
+            ? crypto.randomUUID()
+            : 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+          localStorage.setItem(DEVICE_ID_KEY, id);
+        }
+        return id;
+      } catch (e) { return 'dev-unknown'; }
+    }
+    const deviceId = getDeviceId();
+    let deviceType = null;
+    try { deviceType = localStorage.getItem(DEVICE_TYPE_KEY); } catch (e) {}
+    if (!['child0', 'child1', 'grownup'].includes(deviceType)) deviceType = null;
+
+    function loadSyncMeta() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(SYNC_META_KEY) || 'null');
+        if (parsed && Array.isArray(parsed.dirty) && Array.isArray(parsed.snapshots)) return parsed;
+      } catch (e) {}
+      return { dirty: [false, false], snapshots: [null, null] };
+    }
+    let syncMeta = loadSyncMeta();
+    function persistSyncMeta() {
+      try { localStorage.setItem(SYNC_META_KEY, JSON.stringify(syncMeta)); } catch (e) {}
+    }
+
+    let syncDb = null;
+    let syncAuthed = false;
+    let syncConnected = false;
+    let syncPushing = false;
+    let syncAuthFailed = false;
+    let syncInitStarted = false;
+    let syncPushTimer = null;
+    const syncReady = [false, false];      // first-sync merge done per profile
+    const syncFirstSeen = [false, false];  // first listener callback seen
+
+    function syncEnabled() {
+      return typeof firebase !== 'undefined'
+        && FIREBASE_CONFIG.apiKey
+        && !FIREBASE_CONFIG.apiKey.startsWith('__');
+    }
+
+    function normalizeProfile(p, idx) {
+      const base = getDefaultState().profiles[idx] || getDefaultState().profiles[0];
+      p = (p && typeof p === 'object') ? p : {};
+      const dailyLog = {};
+      Object.entries(p.dailyLog || {}).forEach(([date, e]) => {
+        if (e && (e.am || e.pm)) dailyLog[date] = { am: !!e.am, pm: !!e.pm };
+      });
+      const toArray = v => Array.isArray(v) ? v
+        : (v && typeof v === 'object')
+          ? Object.keys(v).filter(k => /^\d+$/.test(k)).sort((x, y) => x - y).map(k => v[k])
+          : [];
+      const badgesIn = toArray(p.badges);
+      const unlockedIn = toArray(p.unlocked);
+      const out = {
+        name: typeof p.name === 'string' && p.name ? p.name : base.name,
+        theme: p.theme === 'galaxy' || p.theme === 'squishy' ? p.theme : base.theme,
+        avatar: typeof p.avatar === 'string' && p.avatar ? p.avatar : base.avatar,
+        coins: Number.isFinite(p.coins) ? p.coins : 0,
+        totalCoins: Number.isFinite(p.totalCoins) ? p.totalCoins : 0,
+        sessions: Number.isFinite(p.sessions) ? p.sessions : 0,
+        dailyLog,
+        badges: [...new Set(badgesIn)],
+        unlocked: unlockedIn.length ? [...new Set(unlockedIn)] : [...base.unlocked]
+      };
+      if (Number.isFinite(p._updatedAt)) out._updatedAt = p._updatedAt;
+      if (typeof p._deviceId === 'string') out._deviceId = p._deviceId;
+      return out;
+    }
+    // Content that syncs, without sync metadata — used for change detection
+    function profileContent(p, idx) {
+      const n = normalizeProfile(p, idx);
+      delete n._updatedAt;
+      delete n._deviceId;
+      return n;
+    }
+    function stableStringify(v) {
+      if (Array.isArray(v)) return '[' + v.map(stableStringify).join(',') + ']';
+      if (v && typeof v === 'object') {
+        return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stableStringify(v[k])).join(',') + '}';
+      }
+      return JSON.stringify(v);
+    }
+    function contentKey(p, idx) { return stableStringify(profileContent(p, idx)); }
+
+    // Merge, never overwrite: brushes union, counters max, collections
+    // union, identity from whoever has brushed more (tie: first arg).
+    function mergeProfiles(a, b) {
+      const idxGuess = (a && a.theme === 'galaxy') || (b && b.theme === 'galaxy') ? 1 : 0;
+      const pa = normalizeProfile(a, idxGuess);
+      const pb = normalizeProfile(b, idxGuess);
+      const identity = pb.sessions > pa.sessions ? pb : pa;
+      const dailyLog = {};
+      [pa.dailyLog, pb.dailyLog].forEach(log => {
+        Object.entries(log).forEach(([date, e]) => {
+          if (!dailyLog[date]) dailyLog[date] = { am: false, pm: false };
+          dailyLog[date].am = dailyLog[date].am || !!e.am;
+          dailyLog[date].pm = dailyLog[date].pm || !!e.pm;
+        });
+      });
+      const newer = (pb._updatedAt || 0) > (pa._updatedAt || 0) ? pb : pa;
+      return normalizeProfile({
+        name: identity.name,
+        theme: identity.theme,
+        avatar: identity.avatar,
+        coins: Math.max(pa.coins, pb.coins),
+        totalCoins: Math.max(pa.totalCoins, pb.totalCoins),
+        sessions: Math.max(pa.sessions, pb.sessions),
+        dailyLog,
+        badges: [...new Set([...pa.badges, ...pb.badges])],
+        unlocked: [...new Set([...pa.unlocked, ...pb.unlocked])],
+        _updatedAt: Math.max(pa._updatedAt || 0, pb._updatedAt || 0) || undefined,
+        _deviceId: newer._deviceId
+      }, idxGuess);
+    }
+
+    function getChangedProfileIndices() {
+      const changed = [];
+      state.profiles.forEach((prof, idx) => {
+        if (contentKey(prof, idx) !== syncMeta.snapshots[idx]) changed.push(idx);
+      });
+      return changed;
+    }
+
+    function updateSyncStatus() {
+      const el = document.getElementById('syncStatus');
+      if (!el) return;
+      let text;
+      if (!syncEnabled()) text = '📴 Local only (sync not set up)';
+      else if (syncMeta.dirty.some(Boolean) && (syncAuthFailed || (syncAuthed && !syncConnected))) text = '💾 Offline — saved on device';
+      else if (!syncAuthed || syncPushing || syncMeta.dirty.some(Boolean)) text = '🔄 Syncing…';
+      else text = '✅ Synced';
+      el.textContent = text;
+    }
+
+    // Called by saveState(): mark only actually-changed profiles dirty,
+    // so a stale tablet can never overwrite a sibling's newer progress.
+    function queueSyncAfterSave() {
+      const changed = getChangedProfileIndices();
+      let metaChanged = false;
+      state.profiles.forEach((prof, idx) => {
+        const isDirty = changed.includes(idx);
+        if (syncMeta.dirty[idx] !== isDirty) { syncMeta.dirty[idx] = isDirty; metaChanged = true; }
+      });
+      if (metaChanged) persistSyncMeta();
+      if (changed.some(idx => syncReady[idx])) scheduleSyncPush();
+      updateSyncStatus();
+    }
+
+    function scheduleSyncPush() {
+      clearTimeout(syncPushTimer);
+      syncPushTimer = setTimeout(pushDirtyProfiles, 800);
+    }
+
+    function pushDirtyProfiles() {
+      if (!syncDb || !syncAuthed) { updateSyncStatus(); return; }
+      state.profiles.forEach((prof, idx) => {
+        if (syncReady[idx] && syncMeta.dirty[idx]) pushProfile(idx);
+      });
+    }
+
+    function pushProfile(idx) {
+      if (!syncDb || !syncAuthed) return Promise.resolve(false);
+      const content = profileContent(state.profiles[idx], idx);
+      const pushedKey = stableStringify(content);
+      const payload = { ...content, _updatedAt: Date.now(), _deviceId: deviceId };
+      state.profiles[idx]._updatedAt = payload._updatedAt;
+      state.profiles[idx]._deviceId = deviceId;
+      syncPushing = true;
+      updateSyncStatus();
+      return syncDb.ref('sparklebrush/profiles/' + idx).set(payload)
+        .then(() => {
+          syncMeta.snapshots[idx] = pushedKey;
+          // Still dirty if it changed again while the push was in flight
+          syncMeta.dirty[idx] = contentKey(state.profiles[idx], idx) !== pushedKey;
+          persistSyncMeta();
+          persistLocal();
+          if (syncMeta.dirty[idx]) scheduleSyncPush();
+          return true;
+        })
+        .catch(() => { syncMeta.dirty[idx] = true; persistSyncMeta(); return false; })
+        .finally(() => { syncPushing = false; updateSyncStatus(); });
+    }
+
+    // Apply a profile from the cloud without echoing it back as a push
+    function applyRemoteProfile(idx, profile, snapshotKey) {
+      state.profiles[idx] = normalizeProfile(profile, idx);
+      syncMeta.snapshots[idx] = snapshotKey;
+      syncMeta.dirty[idx] = contentKey(state.profiles[idx], idx) !== snapshotKey;
+      persistSyncMeta();
+      persistLocal();
+      renderAll();
+    }
+
+    // First callback per profile merges local + cloud (or seeds an empty
+    // cloud). Later callbacks: newer remote wins, unless we have unsynced
+    // local changes, in which case merge and push the merged result.
+    function handleRemoteProfile(idx, remote) {
+      const local = state.profiles[idx];
+      if (!syncFirstSeen[idx]) {
+        syncFirstSeen[idx] = true;
+        syncReady[idx] = true;
+        if (!remote) {
+          syncMeta.dirty[idx] = true;
+          persistSyncMeta();
+          scheduleSyncPush();
+          updateSyncStatus();
+          return 'seed';
+        }
+        const merged = mergeProfiles(local, remote);
+        const remoteKey = contentKey(remote, idx);
+        applyRemoteProfile(idx, merged, remoteKey);
+        if (syncMeta.dirty[idx]) scheduleSyncPush();
+        updateSyncStatus();
+        return 'first-merge';
+      }
+      if (!remote) {
+        syncMeta.dirty[idx] = true;
+        persistSyncMeta();
+        scheduleSyncPush();
+        return 'seed';
+      }
+      const remoteKey = contentKey(remote, idx);
+      if (remoteKey === contentKey(local, idx)) {
+        syncMeta.snapshots[idx] = remoteKey;
+        syncMeta.dirty[idx] = false;
+        persistSyncMeta();
+        updateSyncStatus();
+        return 'echo';
+      }
+      if (syncMeta.dirty[idx]) {
+        const merged = mergeProfiles(local, remote);
+        applyRemoteProfile(idx, merged, remoteKey);
+        if (syncMeta.dirty[idx]) scheduleSyncPush();
+        updateSyncStatus();
+        return 'merged-dirty';
+      }
+      if ((remote._updatedAt || 0) >= (local._updatedAt || 0)) {
+        applyRemoteProfile(idx, remote, remoteKey);
+        updateSyncStatus();
+        return 'applied';
+      }
+      // Local is newer but cloud holds something older: push local back
+      syncMeta.dirty[idx] = true;
+      persistSyncMeta();
+      scheduleSyncPush();
+      return 'push-local-newer';
+    }
+
+    function initSync() {
+      updateSyncStatus();
+      if (!syncEnabled() || syncInitStarted) return;
+      syncInitStarted = true;
+      syncAuthFailed = false;
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        syncDb = firebase.database();
+        firebase.auth().signInAnonymously()
+          .then(() => {
+            syncAuthed = true;
+            syncDb.ref('.info/connected').on('value', snap => {
+              syncConnected = !!snap.val();
+              if (syncConnected) pushDirtyProfiles();
+              updateSyncStatus();
+            });
+            [0, 1].forEach(idx => {
+              syncDb.ref('sparklebrush/profiles/' + idx).on('value',
+                snap => handleRemoteProfile(idx, snap.val()),
+                () => { syncAuthFailed = true; updateSyncStatus(); });
+            });
+            updateSyncStatus();
+          })
+          .catch(() => { syncAuthed = false; syncAuthFailed = true; syncInitStarted = false; updateSyncStatus(); });
+      } catch (e) {
+        syncDb = null;
+        syncAuthFailed = true;
+        syncInitStarted = false;
+        updateSyncStatus();
+      }
+    }
+    window.addEventListener('online', () => { if (!syncAuthed) initSync(); else pushDirtyProfiles(); });
+    window.addEventListener('offline', () => { syncConnected = false; updateSyncStatus(); });
+
+    // --- Device identity ---
+    function isChildDevice() { return deviceType === 'child0' || deviceType === 'child1'; }
+    function childDeviceIndex() { return deviceType === 'child1' ? 1 : 0; }
+    function canSwitchTo(idx) { return !isChildDevice() || idx === childDeviceIndex(); }
+    function deviceTypeLabel() {
+      if (deviceType === 'child0') return state.profiles[0].name + "'s tablet";
+      if (deviceType === 'child1') return state.profiles[1].name + "'s tablet";
+      if (deviceType === 'grownup') return 'Grown-up phone';
+      return 'Not set yet';
+    }
+    function applyDeviceType(type) {
+      deviceType = type;
+      try { localStorage.setItem(DEVICE_TYPE_KEY, type); } catch (e) {}
+      if (isChildDevice()) {
+        state.activeIndex = childDeviceIndex();
+        togetherMode = false;
+        const btn = document.getElementById('togetherBtn');
+        btn.setAttribute('aria-pressed', 'false');
+        btn.textContent = '👧👦 Brush together: OFF';
+      }
+      persistLocal();
+      renderAll();
+    }
+    function renderDeviceUI() {
+      const child = isChildDevice();
+      if (child) state.activeIndex = childDeviceIndex();
+      document.getElementById('grownUpsSection').classList.toggle('hidden', child);
+      document.getElementById('editNameBtn').classList.toggle('hidden', child);
+      document.getElementById('togetherWrap').classList.toggle('hidden', child);
+      document.getElementById('deviceBtn0').textContent = state.profiles[0].avatar + ' ' + state.profiles[0].name + "'s tablet";
+      document.getElementById('deviceBtn1').textContent = state.profiles[1].avatar + ' ' + state.profiles[1].name + "'s tablet";
+      document.getElementById('setDevice0').textContent = state.profiles[0].avatar + ' ' + state.profiles[0].name + "'s tablet";
+      document.getElementById('setDevice1').textContent = state.profiles[1].avatar + ' ' + state.profiles[1].name + "'s tablet";
+      document.getElementById('deviceTypeLabel').textContent = 'Currently: ' + deviceTypeLabel();
+      const modal = document.getElementById('deviceModal');
+      modal.classList.toggle('hidden', !!deviceType);
+      modal.classList.toggle('flex', !deviceType);
+    }
+    function showDeviceModal() {
+      const modal = document.getElementById('deviceModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+    function switchProfile(idx) {
+      if (!canSwitchTo(idx)) {
+        showToast('That is ' + state.profiles[idx].name + "'s profile — tap 👀 Progress to see how they are doing!");
+        return false;
+      }
+      state.activeIndex = idx;
+      resetTimer();
+      saveState();
+      renderAll();
+      return true;
+    }
+
+    async function requestWakeLock() {
+      try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+    }
+    function releaseWakeLock() {
+      try { if (wakeLock) wakeLock.release(); } catch (e) {}
+      wakeLock = null;
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && isRunning) requestWakeLock();
+    });
+
+    function getActiveProfile() {
+      return state.profiles[state.activeIndex];
+    }
+
+    function getDateKey(dateObj = new Date()) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // Calculate true twice-daily streak
+    function getStreakInfo(profile) {
+      const log = profile.dailyLog || {};
+      const today = new Date();
+      const todayKey = getDateKey(today);
+      const todayEntry = log[todayKey] || {};
+      const todayDoneBoth = !!(todayEntry.am && todayEntry.pm);
+      const todayDoneOne = !!(todayEntry.am || todayEntry.pm);
+
+      let streak = 0;
+      const cursor = new Date(today);
+      if (!todayDoneBoth) {
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      while (true) {
+        const key = getDateKey(cursor);
+        const entry = log[key];
+        if (entry && entry.am && entry.pm) {
+          streak++;
+          cursor.setDate(cursor.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+
+      let nudge = '';
+      if (todayDoneBoth) {
+        nudge = '🎉 Awesome! Both Morning & Night are done today!';
+      } else if (todayEntry.am && !todayEntry.pm) {
+        nudge = '☀️ Morning done! Brush tonight to keep your double streak going!';
+      } else if (!todayEntry.am && todayEntry.pm) {
+        nudge = '🌙 Night done! Remember to brush in the morning too!';
+      } else {
+        nudge = '🪥 Brush Morning & Night today to earn +10 bonus coins!';
+      }
+
+      return { streak, todayDoneBoth, todayDoneOne, nudge };
+    }
+
+    // Web Audio Chimes
+    function playChime(type) {
+      if (state.muted) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        const notes = type === 'win'
+          ? [523.25, 659.25, 783.99, 1046.5]
+          : type === 'switch'
+          ? [587.33, 783.99]
+          : [440];
+
+        notes.forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.12);
+          gain.gain.setValueAtTime(0.18, now + i * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.35);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.12);
+          osc.stop(now + i * 0.12 + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    // Toast Helper
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    // Confetti Effect
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#f472b6', '#38bdf8', '#facc15', '#4ade80', '#fb7185', '#a78bfa'];
+      const pieces = Array.from({ length: 90 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * 120,
+        r: 5 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vx: (Math.random() - 0.5) * 6,
+        vy: 3 + Math.random() * 5,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.2
+      }));
+
+      let frames = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vr;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 1.4);
+          ctx.restore();
+        });
+        frames++;
+        if (frames < 130) {
+          requestAnimationFrame(draw);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      draw();
+    }
+
+    // Complete Brushing Session.
+    // Coins are earned once per session per day (first AM, first PM).
+    // Repeat brushes still celebrate, but as practice with no extra coins.
+    function completeSession() {
+      stopTimer();
+      remainingSeconds = 0;
+      updateTimerUI();
+      playChime('win');
+      launchConfetti();
+      if (navigator.vibrate) navigator.vibrate([100, 60, 100, 60, 200]);
+
+      const recipients = togetherMode ? state.profiles : [getActiveProfile()];
+      const todayKey = getDateKey();
+      const results = [];
+
+      recipients.forEach(p => {
+        if (!p.dailyLog) p.dailyLog = {};
+        if (!p.dailyLog[todayKey]) p.dailyLog[todayKey] = { am: false, pm: false };
+        const alreadyDone = !!p.dailyLog[todayKey][selectedSession];
+        if (alreadyDone) {
+          results.push(`${p.name}: practice brush, already done ${selectedSession === 'am' ? 'this morning' : 'tonight'} ✓`);
+          return;
+        }
+        p.sessions = (p.sessions || 0) + 1;
+        p.dailyLog[todayKey][selectedSession] = true;
+        let earned = 10;
+        let bonus = '';
+        if (p.dailyLog[todayKey].am && p.dailyLog[todayKey].pm) {
+          earned += 10;
+          bonus = ' (incl. +10 double-day bonus!)';
+        }
+        p.coins += earned;
+        p.totalCoins = (p.totalCoins || 0) + earned;
+        checkBadges(p);
+        results.push(`${p.name} earned +${earned} coins${bonus}`);
+      });
+
+      saveState();
+      renderAll();
+      document.getElementById('quadrantLabel').textContent = '✨ Sparkly Clean! Great Job!';
+      document.getElementById('coachLine').textContent = 'Spit out the toothpaste — no need to rinse. See you ' + (selectedSession === 'am' ? 'tonight! 🌙' : 'in the morning! ☀️');
+      showToast('🎉 ' + results.join(' • '));
+    }
+
+    function checkBadges(p) {
+      if (!p.badges) p.badges = [];
+      const add = (id) => {
+        if (!p.badges.includes(id)) {
+          p.badges.push(id);
+        }
+      };
+      const { streak } = getStreakInfo(p);
+      const anyDouble = Object.values(p.dailyLog || {}).some(d => d.am && d.pm);
+      if (p.sessions >= 1) add('first_brush');
+      if (anyDouble) add('double_trouble');
+      if (streak >= 3) add('streak_3');
+      if (streak >= 7) add('streak_7');
+      if (streak >= 14) add('streak_14');
+      if ((p.totalCoins || 0) >= 200) add('coin_200');
+      if ((p.sessions || 0) >= 50) add('sessions_50');
+      if ((p.totalCoins || 0) >= 50) add('coin_50');
+      if ((p.unlocked || []).length > 2) add('shopper');
+    }
+
+    // Timer Logic
+    function updateTimerUI() {
+      const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, '0');
+      const secs = String(remainingSeconds % 60).padStart(2, '0');
+      document.getElementById('timerDisplay').textContent = `${mins}:${secs}`;
+
+      const elapsed = TOTAL_SECONDS - remainingSeconds;
+      const pct = Math.min(100, (elapsed / TOTAL_SECONDS) * 100);
+      document.getElementById('progressBar').style.width = `${pct}%`;
+
+      const currentQuad = Math.min(3, Math.floor(elapsed / QUADRANT_SECONDS));
+
+      // Update SVG monsters & quadrant highlights
+      for (let q = 0; q < 4; q++) {
+        const quadGroup = document.getElementById(`quad${q}`);
+        const rect = quadGroup.querySelector('rect');
+        if (isRunning && q === currentQuad && remainingSeconds > 0) {
+          rect.setAttribute('stroke', 'var(--accent)');
+          rect.classList.add('quadrant-active');
+        } else {
+          rect.setAttribute('stroke', 'transparent');
+          rect.classList.remove('quadrant-active');
+        }
+
+        const monsters = quadGroup.querySelectorAll('.monster');
+        const cleaned = elapsed >= (q + 1) * QUADRANT_SECONDS || remainingSeconds === 0;
+        // Monsters fade gradually through their 30 seconds, not just at the end
+        const quadProgress = Math.min(1, Math.max(0, (elapsed - q * QUADRANT_SECONDS) / QUADRANT_SECONDS));
+        monsters.forEach(m => {
+          m.classList.toggle('cleaned', cleaned);
+          m.style.opacity = cleaned ? '' : String(1 - quadProgress * 0.85);
+        });
+        const dot = document.getElementById(`dot${q}`);
+        if (dot) dot.className = 'quad-dot' + (cleaned ? ' done' : (isRunning && q === currentQuad ? ' current' : ''));
+      }
+
+      if (isRunning && remainingSeconds > 0) {
+        document.getElementById('quadrantLabel').textContent = `Brush: ${QUADRANT_NAMES[currentQuad]}`;
+        const phase = Math.min(2, Math.floor((elapsed % QUADRANT_SECONDS) / 10));
+        document.getElementById('coachLine').textContent = COACH_PROMPTS[currentQuad][phase];
+        if (currentQuad !== lastQuadrant && lastQuadrant !== -1) {
+          playChime('switch');
+          if (navigator.vibrate) navigator.vibrate(80);
+        }
+        lastQuadrant = currentQuad;
+      } else if (remainingSeconds === TOTAL_SECONDS) {
+        document.getElementById('quadrantLabel').textContent = 'Ready to defeat plaque monsters!';
+        document.getElementById('coachLine').textContent = togetherMode
+          ? 'Both of you together — one timer, credit for both!'
+          : 'Two minutes, morning and night. You can do it!';
+      }
+
+      const recipients = togetherMode ? state.profiles : [getActiveProfile()];
+      const todayEntry = recipients.map(p => (p.dailyLog || {})[getDateKey()] || {});
+      const allAlreadyDone = todayEntry.every(e => e[selectedSession]);
+      document.getElementById('startPauseBtn').textContent =
+        isRunning ? '⏸️ Pause'
+        : remainingSeconds === 0 ? '▶️ Brush Again'
+        : remainingSeconds < TOTAL_SECONDS ? '▶️ Keep Brushing'
+        : allAlreadyDone ? '▶️ Practice Brush (already done ✓)'
+        : '▶️ Start Brushing';
+    }
+
+    function startTimer() {
+      if (remainingSeconds === 0) {
+        remainingSeconds = TOTAL_SECONDS;
+        lastQuadrant = -1;
+      }
+      isRunning = true;
+      timerEndAt = Date.now() + remainingSeconds * 1000;
+      playChime('start');
+      requestWakeLock();
+      updateTimerUI();
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        remainingSeconds = Math.max(0, Math.ceil((timerEndAt - Date.now()) / 1000));
+        if (remainingSeconds <= 0) {
+          completeSession();
+        } else {
+          updateTimerUI();
+        }
+      }, 250);
+    }
+
+    function stopTimer() {
+      if (isRunning && timerEndAt) {
+        remainingSeconds = Math.max(0, Math.ceil((timerEndAt - Date.now()) / 1000));
+      }
+      isRunning = false;
+      timerEndAt = null;
+      clearInterval(timerInterval);
+      timerInterval = null;
+      releaseWakeLock();
+      updateTimerUI();
+    }
+
+    function resetTimer() {
+      stopTimer();
+      remainingSeconds = TOTAL_SECONDS;
+      lastQuadrant = -1;
+      updateTimerUI();
+    }
+
+    // Rendering
+    // --- Weekly race (Monday-Sunday) ---
+    function getWeekStart(dateObj = new Date()) {
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      const day = d.getDay(); // 0 Sun .. 6 Sat
+      d.setDate(d.getDate() - ((day + 6) % 7)); // back to Monday
+      return d;
+    }
+    function countWeek(profile, weekStart) {
+      let n = 0;
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(weekStart); d.setDate(d.getDate() + i);
+        const e = (profile.dailyLog || {})[getDateKey(d)] || {};
+        if (e.am) n++;
+        if (e.pm) n++;
+      }
+      return n;
+    }
+    function getTrophyCount(profileIndex) {
+      // One trophy per completed past week won (shared on a tie).
+      const keys = state.profiles.flatMap(p => Object.keys(p.dailyLog || {})).sort();
+      if (!keys.length) return 0;
+      const currentWeek = getWeekStart();
+      let cursor = getWeekStart(new Date(keys[0] + 'T12:00:00'));
+      let trophies = 0, guard = 0;
+      while (cursor < currentWeek && guard++ < 260) {
+        const scores = state.profiles.map(p => countWeek(p, cursor));
+        const best = Math.max(...scores);
+        if (best > 0 && scores[profileIndex] === best) trophies++;
+        cursor = new Date(cursor); cursor.setDate(cursor.getDate() + 7);
+      }
+      return trophies;
+    }
+    function renderRace() {
+      const weekStart = getWeekStart();
+      const scores = state.profiles.map(p => countWeek(p, weekStart));
+      const todayKey = getDateKey();
+      const colours = ['#ec4899', '#0ea5e9'];
+      const rows = document.getElementById('raceRows');
+      rows.innerHTML = '';
+      state.profiles.forEach((prof, idx) => {
+        const pct = Math.round((scores[idx] / 14) * 100);
+        const today = (prof.dailyLog || {})[todayKey] || {};
+        const trophies = getTrophyCount(idx);
+        const leading = scores[idx] > scores[1 - idx];
+        const row = document.createElement('div');
+        row.innerHTML = `
+          <div class="flex items-center justify-between text-sm font-bold">
+            <span>${prof.avatar} ${prof.name} ${leading ? '👑' : ''} ${trophies ? '🏆×' + trophies : ''}</span>
+            <span><span class="${today.am ? '' : 'opacity-25'}">☀️</span><span class="${today.pm ? '' : 'opacity-25'}">🌙</span> ${scores[idx]}/14</span>
+          </div>
+          <div class="relative h-7 rounded-full bg-black/15 mt-1 overflow-visible">
+            <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%;background:${colours[idx]}"></div>
+            <span class="absolute -top-1 text-2xl transition-all duration-500" style="left:calc(${pct}% - 14px)">${prof.avatar}</span>
+            <span class="absolute right-1 top-0.5 text-lg">🏁</span>
+          </div>`;
+        rows.appendChild(row);
+      });
+
+      const [a, b] = scores;
+      const names = state.profiles.map(p => p.name);
+      let msg;
+      if (a === 0 && b === 0) {
+        msg = '🏁 New race! First brush takes the lead…';
+      } else if (a === b) {
+        msg = `🤝 Dead heat at ${a}–${a}! Who takes the lead next?`;
+      } else {
+        const leader = a > b ? 0 : 1;
+        const gap = Math.abs(a - b);
+        msg = gap === 1
+          ? `👑 ${names[leader]} leads by 1 — ${names[1 - leader]}, one brush ties it up!`
+          : `👑 ${names[leader]} leads by ${gap} — ${names[1 - leader]}, time for a comeback!`;
+      }
+      document.getElementById('raceMessage').textContent = msg;
+
+      const team = a + b;
+      document.getElementById('teamMessage').textContent = team >= 24
+        ? `🎉 Team Sparkle: ${team}/28 — family celebration earned (grown-ups choose!)`
+        : `🤜🤛 Team Sparkle: ${team}/28 — ${24 - team} more brushes together for a family celebration`;
+
+      // Reigning champion = winner of last completed week
+      const lastWeek = new Date(weekStart); lastWeek.setDate(lastWeek.getDate() - 7);
+      const lastScores = state.profiles.map(p => countWeek(p, lastWeek));
+      const champEl = document.getElementById('championLabel');
+      if (Math.max(...lastScores) === 0) {
+        champEl.textContent = '👑 No champion yet';
+      } else if (lastScores[0] === lastScores[1]) {
+        champEl.textContent = `👑 Joint champions: ${names[0]} & ${names[1]}`;
+      } else {
+        champEl.textContent = `👑 Reigning champion: ${names[lastScores[0] > lastScores[1] ? 0 : 1]}`;
+      }
+    }
+
+    // --- Grown-up streak/coin editor ---
+    let adminIndex = 0;
+    function toggleLogDay(profileIndex, dateKey, session) {
+      const prof = state.profiles[profileIndex];
+      if (!prof.dailyLog) prof.dailyLog = {};
+      if (!prof.dailyLog[dateKey]) prof.dailyLog[dateKey] = { am: false, pm: false };
+      prof.dailyLog[dateKey][session] = !prof.dailyLog[dateKey][session];
+      checkBadges(prof);
+      saveState();
+      renderAll();
+    }
+    function fillLastDays(profileIndex, days) {
+      const prof = state.profiles[profileIndex];
+      if (!confirm(`Mark morning AND night as done for ${prof.name} for the last ${days} days (ending yesterday)?`)) return;
+      if (!prof.dailyLog) prof.dailyLog = {};
+      for (let i = 1; i <= days; i++) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        prof.dailyLog[getDateKey(d)] = { am: true, pm: true };
+      }
+      checkBadges(prof);
+      saveState();
+      renderAll();
+      showToast(`🛠️ ${prof.name}: last ${days} days filled — streak ${getStreakInfo(prof).streak}d`);
+    }
+    function adjustCoins(profileIndex, delta) {
+      const prof = state.profiles[profileIndex];
+      prof.coins = Math.max(0, (prof.coins || 0) + delta);
+      if (delta > 0) prof.totalCoins = (prof.totalCoins || 0) + delta;
+      checkBadges(prof);
+      saveState();
+      renderAll();
+    }
+    function renderAdmin() {
+      state.profiles.forEach((prof, idx) => {
+        const btn = document.getElementById(`adminChild${idx}`);
+        btn.textContent = `${prof.avatar} ${prof.name}`;
+        btn.className = `px-4 py-2 rounded-2xl font-bold text-sm transition ${idx === adminIndex ? 'btn-accent' : 'bg-black/10'}`;
+      });
+      const prof = state.profiles[adminIndex];
+      const info = getStreakInfo(prof);
+      const race = countWeek(prof, getWeekStart());
+      document.getElementById('adminSummary').textContent =
+        `${prof.name}: 🔥 ${info.streak}d streak • 🏆 race ${race}/14 • 🪙 ${prof.coins}`;
+      const grid = document.getElementById('adminGrid');
+      grid.innerHTML = '';
+      const dayLabels = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        const key = getDateKey(d);
+        const entry = (prof.dailyLog || {})[key] || {};
+        const cell = document.createElement('div');
+        cell.className = `rounded-xl p-1 text-center ${i === 0 ? 'bg-black/15' : 'bg-black/5'}`;
+        cell.innerHTML = `
+          <div class="text-[10px] font-bold opacity-80">${i === 0 ? 'Today' : dayLabels[d.getDay()] + ' ' + d.getDate()}</div>
+          <div class="flex justify-center gap-0.5 mt-0.5">
+            <button data-session="am" title="Morning ${key}" class="w-7 h-7 rounded-lg text-sm ${entry.am ? 'bg-emerald-500' : 'bg-black/10 opacity-40'}">☀️</button>
+            <button data-session="pm" title="Night ${key}" class="w-7 h-7 rounded-lg text-sm ${entry.pm ? 'bg-emerald-500' : 'bg-black/10 opacity-40'}">🌙</button>
+          </div>`;
+        cell.querySelectorAll('button').forEach(b =>
+          b.addEventListener('click', () => toggleLogDay(adminIndex, key, b.dataset.session)));
+        grid.appendChild(cell);
+      }
+    }
+
+    function renderProgress() {
+      const todayKey = getDateKey();
+      const dayLabels = ['Su','Mo','Tu','We','Th','Fr','Sa'];
+      const stats = state.profiles.map(prof => ({
+        prof,
+        streak: getStreakInfo(prof).streak,
+        race: countWeek(prof, getWeekStart()),
+        coins: prof.coins || 0,
+        badges: (prof.badges || []).length,
+        sessions: prof.sessions || 0,
+        trophies: getTrophyCount(state.profiles.indexOf(prof)),
+        today: (prof.dailyLog || {})[todayKey] || {}
+      }));
+
+      const cards = document.getElementById('progressCards');
+      cards.innerHTML = '';
+      stats.forEach(st => {
+        let weekCells = '';
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date(); d.setDate(d.getDate() - i);
+          const e = (st.prof.dailyLog || {})[getDateKey(d)] || {};
+          weekCells += `<div class="text-center ${i === 0 ? 'rounded-lg bg-black/15' : ''}">
+            <div class="text-[9px] font-bold opacity-75">${dayLabels[d.getDay()]}</div>
+            <div class="text-[11px] leading-tight"><span class="${e.am ? '' : 'opacity-25'}">☀️</span><span class="${e.pm ? '' : 'opacity-25'}">🌙</span></div>
+          </div>`;
+        }
+        const badgeIcons = BADGES.map(b =>
+          `<span class="${(st.prof.badges || []).includes(b.id) ? '' : 'opacity-25 grayscale'}" title="${b.name}">${b.icon}</span>`).join(' ');
+        const card = document.createElement('div');
+        card.className = 'rounded-3xl p-3 bg-black/5 border-2 border-transparent space-y-2 text-center';
+        card.innerHTML = `
+          <div class="text-4xl">${st.prof.avatar}</div>
+          <div class="font-bold text-lg leading-tight">${st.prof.name}</div>
+          <div class="text-sm font-bold">Today: <span class="${st.today.am ? '' : 'opacity-30'}">☀️</span> <span class="${st.today.pm ? '' : 'opacity-30'}">🌙</span></div>
+          <div class="grid grid-cols-7 gap-0.5">${weekCells}</div>
+          <div class="text-sm font-semibold space-y-0.5">
+            <div>🔥 ${st.streak} day streak</div>
+            <div>🏆 Race ${st.race}/14 ${st.trophies ? '• 🏆×' + st.trophies : ''}</div>
+            <div>🪙 ${st.coins} coins</div>
+            <div>🪥 ${st.sessions} brushes total</div>
+            <div>🎭 ${(st.prof.unlocked || []).length}/${SHOP_ITEMS.length} avatars</div>
+          </div>
+          <div>
+            <div class="text-xs font-bold opacity-80">Badges ${st.badges}/${BADGES.length}</div>
+            <div class="text-lg leading-snug">${badgeIcons}</div>
+          </div>`;
+        cards.appendChild(card);
+      });
+
+      const categories = [
+        ['🔥 Streak', stats[0].streak, stats[1].streak, v => v + 'd'],
+        ['🏆 Race this week', stats[0].race, stats[1].race, v => v + '/14'],
+        ['🪙 Coins', stats[0].coins, stats[1].coins, v => String(v)],
+        ['🏅 Badges', stats[0].badges, stats[1].badges, v => v + '/' + BADGES.length],
+        ['🪥 Total brushes', stats[0].sessions, stats[1].sessions, v => String(v)],
+        ['🏆 Weekly trophies', stats[0].trophies, stats[1].trophies, v => '×' + v]
+      ];
+      const rows = document.getElementById('compareRows');
+      rows.innerHTML = '';
+      const header = document.createElement('div');
+      header.className = 'grid grid-cols-3 gap-2 text-center text-sm font-bold';
+      header.innerHTML = `<div>${stats[0].prof.avatar} ${stats[0].prof.name}</div><div class="opacity-60">vs</div><div>${stats[1].prof.avatar} ${stats[1].prof.name}</div>`;
+      rows.appendChild(header);
+      categories.forEach(([label, a, b, fmt]) => {
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-3 gap-2 items-center text-center rounded-2xl bg-black/5 py-1.5 px-2';
+        row.innerHTML = `
+          <div class="font-bold ${a > b ? 'text-emerald-600' : ''}">${fmt(a)} ${a > b ? '⭐' : ''}</div>
+          <div class="text-xs sm:text-sm font-semibold opacity-85">${label}</div>
+          <div class="font-bold ${b > a ? 'text-emerald-600' : ''}">${b > a ? '⭐ ' : ''}${fmt(b)}</div>`;
+        rows.appendChild(row);
+      });
+    }
+
+    function renderWeekStrip(profile) {
+      const strip = document.getElementById('weekStrip');
+      strip.innerHTML = '';
+      const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const key = getDateKey(d);
+        const entry = (profile.dailyLog && profile.dailyLog[key]) || {};
+        const both = entry.am && entry.pm;
+
+        const cell = document.createElement('div');
+        cell.className = `rounded-2xl p-1.5 sm:p-2 text-center border-2 transition ${
+          both
+            ? 'border-emerald-400 bg-emerald-500/20'
+            : i === 0
+            ? 'border-current/30 bg-black/10'
+            : 'border-transparent bg-black/5'
+        }`;
+        cell.innerHTML = `
+          <div class="text-[10px] sm:text-xs font-bold opacity-80">${dayLabels[d.getDay()]}</div>
+          <div class="flex justify-center gap-0.5 text-xs sm:text-sm mt-1">
+            <span class="${entry.am ? 'opacity-100' : 'opacity-25'}">☀️</span>
+            <span class="${entry.pm ? 'opacity-100' : 'opacity-25'}">🌙</span>
+          </div>
+        `;
+        strip.appendChild(cell);
+      }
+    }
+
+    function renderBadges(profile) {
+      const grid = document.getElementById('badgesGrid');
+      grid.innerHTML = '';
+      const unlocked = profile.badges || [];
+      document.getElementById('badgeSummary').textContent = `${unlocked.length} / ${BADGES.length}`;
+      BADGES.forEach(b => {
+        const has = unlocked.includes(b.id);
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-3 sm:p-4 text-center border-2 transition ${
+          has ? 'pill-soft border-current/20 shadow-sm' : 'bg-black/5 border-transparent opacity-55'
+        }`;
+        card.innerHTML = `
+          <div class="text-3xl sm:text-4xl mb-1 ${has ? '' : 'grayscale'}">${b.icon}</div>
+          <div class="font-bold text-sm sm:text-base">${b.name}</div>
+          <div class="text-xs opacity-80">${b.desc}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderShop(profile) {
+      const grid = document.getElementById('shopGrid');
+      grid.innerHTML = '';
+      document.getElementById('shopCoins').textContent = profile.coins;
+      const unlocked = profile.unlocked || [];
+
+      SHOP_ITEMS.forEach(item => {
+        const isUnlocked = unlocked.includes(item.id);
+        const isEquipped = profile.avatar === item.icon;
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl p-3 sm:p-4 text-center bg-black/5 border-2 border-transparent flex flex-col items-center justify-between gap-2';
+
+        const btnLabel = isEquipped ? '✓ Equipped' : isUnlocked ? 'Equip' : `🪙 ${item.price}`;
+        const btnClass = isEquipped
+          ? 'bg-emerald-500 text-white'
+          : isUnlocked
+          ? 'pill-soft font-bold'
+          : 'btn-accent';
+
+        card.innerHTML = `
+          <div class="text-4xl sm:text-5xl">${item.icon}</div>
+          <div class="font-bold text-sm">${item.name}</div>
+          <button class="w-full py-1.5 rounded-xl text-xs sm:text-sm font-bold ${btnClass}">${btnLabel}</button>
+        `;
+
+        card.querySelector('button').addEventListener('click', () => {
+          if (isEquipped) return;
+          if (isUnlocked) {
+            profile.avatar = item.icon;
+            saveState();
+            renderAll();
+            showToast(`${profile.name} equipped ${item.icon}!`);
+          } else if (profile.coins >= item.price) {
+            profile.coins -= item.price;
+            profile.unlocked.push(item.id);
+            profile.avatar = item.icon;
+            checkBadges(profile);
+            playChime('win');
+            launchConfetti();
+            saveState();
+            renderAll();
+            showToast(`🎉 Unlocked ${item.name}!`);
+          } else {
+            showToast(`Need ${item.price - profile.coins} more coins!`);
+          }
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function renderAll() {
+      const p = getActiveProfile();
+      document.body.setAttribute('data-theme', p.theme);
+      document.body.setAttribute('data-time', selectedSession);
+
+      document.getElementById('themeIcon').textContent = p.theme === 'galaxy' ? '🚀' : '🦄';
+      document.getElementById('themeLabel').textContent = p.theme === 'galaxy' ? 'Galaxy Defender' : 'Squishy Sparkle';
+      document.getElementById('greetingBanner').textContent =
+        selectedSession === 'am'
+          ? `Rise & Shine, ${p.name}! ☀️`
+          : `Sleepy Smile Time, ${p.name}! 🌙`;
+      document.getElementById('soundToggleBtn').textContent = state.muted ? '🔇' : '🔊';
+
+      // AM / PM pill styling
+      const amBtn = document.getElementById('amBtn');
+      const pmBtn = document.getElementById('pmBtn');
+      amBtn.className = `px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all ${
+        selectedSession === 'am' ? 'bg-amber-300 text-slate-900 shadow-sm' : 'opacity-70'
+      }`;
+      pmBtn.className = `px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all ${
+        selectedSession === 'pm' ? 'bg-indigo-500 text-white shadow-sm' : 'opacity-70'
+      }`;
+
+      // Profiles
+      state.profiles.forEach((prof, idx) => {
+        const info = getStreakInfo(prof);
+        document.getElementById(`pAvatar${idx}`).textContent = prof.avatar;
+        document.getElementById(`pName${idx}`).textContent = prof.name;
+        document.getElementById(`pMeta${idx}`).textContent = `${info.streak}d streak • 🪙 ${prof.coins}`;
+        document.getElementById(`profileBtn${idx}`).classList.toggle('active', idx === state.activeIndex);
+      });
+
+      const streakInfo = getStreakInfo(p);
+      document.getElementById('streakCount').textContent = streakInfo.streak;
+      let weekCount = 0;
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        const e = (p.dailyLog || {})[getDateKey(d)] || {};
+        if (e.am) weekCount++;
+        if (e.pm) weekCount++;
+      }
+      document.getElementById('weekTotal').textContent = `${weekCount}/14`;
+      if (togetherMode) {
+        document.getElementById('profileBtn0').classList.add('active');
+        document.getElementById('profileBtn1').classList.add('active');
+      }
+      document.getElementById('coinCount').textContent = p.coins;
+      document.getElementById('streakNudge').textContent = streakInfo.nudge;
+
+      renderDeviceUI();
+      updateSyncStatus();
+      renderRace();
+      renderProgress();
+      renderAdmin();
+      renderWeekStrip(p);
+      renderBadges(p);
+      renderShop(p);
+      updateTimerUI();
+    }
+
+    // Event Listeners
+    // Press-and-hold to switch AM/PM, so morning + night can't be
+    // claimed back-to-back with a quick tap.
+    function holdToSwitch(btnId, session) {
+      const btn = document.getElementById(btnId);
+      let holdTimer = null;
+      let switched = false;
+      btn.addEventListener('contextmenu', e => e.preventDefault());
+      btn.addEventListener('pointerdown', e => {
+        if (selectedSession === session) return;
+        e.preventDefault();
+        switched = false;
+        btn.classList.add('holding');
+        holdTimer = setTimeout(() => {
+          switched = true;
+          btn.classList.remove('holding');
+          selectedSession = session;
+          resetTimer();
+          renderAll();
+          if (navigator.vibrate) navigator.vibrate(60);
+          showToast(session === 'am' ? '☀️ Morning session' : '🌙 Night session');
+        }, 800);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+        btn.addEventListener(ev, () => {
+          clearTimeout(holdTimer);
+          btn.classList.remove('holding');
+          if (ev === 'pointerup' && !switched && selectedSession !== session) {
+            showToast('Press and hold to switch session (grown-up job!)');
+          }
+        }));
+    }
+    document.addEventListener('contextmenu', e => {
+      if (!e.target.closest('input, textarea')) e.preventDefault();
+    });
+    holdToSwitch('amBtn', 'am');
+    holdToSwitch('pmBtn', 'pm');
+
+    document.getElementById('togetherBtn').addEventListener('click', () => {
+      if (isChildDevice()) return;
+      togetherMode = !togetherMode;
+      const btn = document.getElementById('togetherBtn');
+      btn.setAttribute('aria-pressed', String(togetherMode));
+      btn.textContent = togetherMode ? '👧👦 Brush together: ON' : '👧👦 Brush together: OFF';
+      renderAll();
+    });
+
+    document.getElementById('adminChild0').addEventListener('click', () => { adminIndex = 0; renderAll(); });
+    document.getElementById('adminChild1').addEventListener('click', () => { adminIndex = 1; renderAll(); });
+    document.getElementById('fill3Btn').addEventListener('click', () => fillLastDays(adminIndex, 3));
+    document.getElementById('fill7Btn').addEventListener('click', () => fillLastDays(adminIndex, 7));
+    document.getElementById('coinMinusBtn').addEventListener('click', () => adjustCoins(adminIndex, -10));
+    document.getElementById('coinPlusBtn').addEventListener('click', () => adjustCoins(adminIndex, 10));
+    document.getElementById('backupBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `sparklebrush-backup-${getDateKey()}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('⬇️ Backup saved');
+    });
+    document.getElementById('restoreInput').addEventListener('change', (ev) => {
+      const file = ev.target.files[0];
+      if (!file) return;
+      file.text().then(text => {
+        try {
+          const parsed = JSON.parse(text);
+          if (!parsed.profiles || parsed.profiles.length < 2) throw new Error('bad backup');
+          if (!confirm('Restore this backup? It replaces the progress on this device.')) return;
+          state = parsed;
+          state.profiles = [normalizeProfile(state.profiles[0], 0), normalizeProfile(state.profiles[1], 1)];
+          saveState();
+          resetTimer();
+          renderAll();
+          showToast('⬆️ Backup restored');
+        } catch (e) {
+          showToast('That file is not a SparkleBrush backup');
+        }
+        ev.target.value = '';
+      });
+    });
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      state.muted = !state.muted;
+      saveState();
+      renderAll();
+    });
+    document.getElementById('profileBtn0').addEventListener('click', () => switchProfile(0));
+    document.getElementById('profileBtn1').addEventListener('click', () => switchProfile(1));
+
+    // Device identity choice + grown-up change control.
+    // Parent escape hatch on a child tablet: press and hold the sync
+    // pill for 2.5 seconds to reopen the device choice.
+    document.getElementById('deviceBtn0').addEventListener('click', () => applyDeviceType('child0'));
+    document.getElementById('deviceBtn1').addEventListener('click', () => applyDeviceType('child1'));
+    document.getElementById('deviceBtnGrown').addEventListener('click', () => applyDeviceType('grownup'));
+    document.getElementById('setDevice0').addEventListener('click', () => applyDeviceType('child0'));
+    document.getElementById('setDevice1').addEventListener('click', () => applyDeviceType('child1'));
+    document.getElementById('setDeviceGrown').addEventListener('click', () => applyDeviceType('grownup'));
+    let syncHoldTimer = null;
+    const syncPill = document.getElementById('syncStatus');
+    syncPill.addEventListener('pointerdown', () => {
+      syncHoldTimer = setTimeout(showDeviceModal, 2500);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+      syncPill.addEventListener(ev, () => clearTimeout(syncHoldTimer)));
+    document.getElementById('startPauseBtn').addEventListener('click', () => {
+      if (isRunning) stopTimer();
+      else startTimer();
+    });
+    document.getElementById('resetBtn').addEventListener('click', resetTimer);
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        ['timer', 'progress', 'badges', 'shop'].forEach(t => {
+          document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        });
+      });
+    });
+
+    // Edit Name Modal
+    const editModal = document.getElementById('editModal');
+    const editNameInput = document.getElementById('editNameInput');
+    document.getElementById('editNameBtn').addEventListener('click', () => {
+      if (isChildDevice()) return;
+      editNameInput.value = getActiveProfile().name;
+      editModal.classList.remove('hidden');
+      editModal.classList.add('flex');
+      editNameInput.focus();
+    });
+    document.getElementById('cancelEditBtn').addEventListener('click', () => {
+      editModal.classList.add('hidden');
+      editModal.classList.remove('flex');
+    });
+    document.getElementById('saveEditBtn').addEventListener('click', () => {
+      const val = editNameInput.value.trim();
+      if (val) {
+        getActiveProfile().name = val;
+        saveState();
+        renderAll();
+      }
+      editModal.classList.add('hidden');
+      editModal.classList.remove('flex');
+    });
+
+    // Initial Render
+    window.addEventListener('load', () => {
+      renderAll();
+      initSync();
+    });
+  </script>
+</body>
+</html>
