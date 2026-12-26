@@ -1,0 +1,40 @@
+name: fix-placeholder
+"on": workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Replace placeholder from KidChat config
+        run: |
+          python3 <<'PY'
+          import re, urllib.request, pathlib, subprocess
+          key = None
+          try:
+              src = urllib.request.urlopen('https://raw.githubusercontent.com/u1065927-source/KidChat/main/index.html', timeout=20).read().decode()
+              m = re.search(r"apiKey\s*:\s*['\"]([^'\"]+)['\"]", src)
+              if m:
+                  key = m.group(1)
+                  print('got key from KidChat, length', len(key))
+          except Exception as e:
+              print('KidChat fetch failed:', e)
+          if not key:
+              src = subprocess.check_output(['git', 'show', '63b8924c9faf0834078e1aa06b04dfa16e8112b1:index.html']).decode()
+              key = re.search(r"apiKey\s*:\s*['\"]([^'\"]+)['\"]", src).group(1)
+              print('got key from v9 commit, length', len(key))
+          p = pathlib.Path('index.html')
+          t = p.read_text()
+          assert t.count('__FIREBASE_API_KEY__') == 1, t.count('__FIREBASE_API_KEY__')
+          p.write_text(t.replace('__FIREBASE_API_KEY__', key))
+          pathlib.Path('.github/workflows/fix-placeholder.yml').unlink()
+          print('placeholder replaced')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "SparkleBrush Build v10: hide install button on child tablets"
+          git push
