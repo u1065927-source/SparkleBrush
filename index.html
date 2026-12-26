@@ -290,7 +290,7 @@
       <div class="flex items-center gap-3">
         <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v9</span></h1>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v10</span></h1>
           <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
           <span id="syncStatus" class="inline-block mt-1 px-2 py-0.5 rounded-full pill-soft text-[11px] font-bold">📴 Local only</span>
         </div>
@@ -679,7 +679,7 @@
     // not load, the app works fully locally.
     // ============================================================
     const FIREBASE_CONFIG = {
-      apiKey: 'AIzaSyBgMz04BzFX4DERHsAGqKW0gcu9X3EvgfI',
+      apiKey: '__FIREBASE_API_KEY__',
       authDomain: 'kidchat-fc8ea.firebaseapp.com',
       databaseURL: 'https://kidchat-fc8ea-default-rtdb.europe-west1.firebasedatabase.app',
       projectId: 'kidchat-fc8ea',
@@ -1728,6 +1728,7 @@
       updateSyncStatus();
       renderRace();
       renderProgress();
+      if (typeof refreshInstallButton === 'function' && document.getElementById('installBtn')) refreshInstallButton();
       renderAdmin();
       renderWeekStrip(p);
       renderBadges(p);
@@ -1889,7 +1890,8 @@
     const isStandaloneApp = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
     function refreshInstallButton() {
       const btn = document.getElementById('installBtn');
-      if (btn) btn.classList.toggle('hidden', !!isStandaloneApp);
+      // Child tablets can't install (parental controls) — don't show a button that only hits a block.
+      if (btn) btn.classList.toggle('hidden', !!isStandaloneApp || isChildDevice());
     }
     window.addEventListener('beforeinstallprompt', e => {
       e.preventDefault();
