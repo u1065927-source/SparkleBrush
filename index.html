@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SparkleBrush — Lilah & Josh</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#fb7185" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SparkleBrush" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -282,7 +290,7 @@
       <div class="flex items-center gap-3">
         <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v8</span></h1>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v9</span></h1>
           <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
           <span id="syncStatus" class="inline-block mt-1 px-2 py-0.5 rounded-full pill-soft text-[11px] font-bold">📴 Local only</span>
         </div>
@@ -298,6 +306,8 @@
         <button id="soundToggleBtn" title="Toggle Sound" class="w-10 h-10 rounded-full pill-soft flex items-center justify-center text-lg font-bold shadow-sm">🔊</button>
       </div>
     </header>
+
+    <button id="installBtn" class="btn-accent w-full py-3 rounded-3xl font-bold text-base shadow-lg hidden">📲 Install SparkleBrush app</button>
 
     <!-- Profile Switcher -->
     <section class="grid grid-cols-2 gap-3">
@@ -669,7 +679,7 @@
     // not load, the app works fully locally.
     // ============================================================
     const FIREBASE_CONFIG = {
-      apiKey: 'AIzaSyBgMz04BzFX4DERHsAGqKW0gcu9X3EvgfI',
+      apiKey: '__FIREBASE_API_KEY__',
       authDomain: 'kidchat-fc8ea.firebaseapp.com',
       databaseURL: 'https://kidchat-fc8ea-default-rtdb.europe-west1.firebasedatabase.app',
       projectId: 'kidchat-fc8ea',
@@ -1873,6 +1883,48 @@
       editModal.classList.add('hidden');
       editModal.classList.remove('flex');
     });
+
+    // --- Installable app (PWA) ---
+    let deferredInstallPrompt = null;
+    const isStandaloneApp = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    function refreshInstallButton() {
+      const btn = document.getElementById('installBtn');
+      if (btn) btn.classList.toggle('hidden', !!isStandaloneApp);
+    }
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      refreshInstallButton();
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      document.getElementById('installBtn').classList.add('hidden');
+      showToast('🎉 SparkleBrush installed! Find it on your home screen.');
+    });
+    document.getElementById('installBtn').addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice.catch(() => null);
+        if (choice && choice.outcome === 'accepted') deferredInstallPrompt = null;
+      } else {
+        showToast('Tap Chrome menu ⋮ then "Install app" or "Add to Home screen"');
+      }
+    });
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').then(reg => {
+          reg.addEventListener('updatefound', () => {
+            const sw = reg.installing;
+            if (sw) sw.addEventListener('statechange', () => {
+              if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+                showToast('✨ New SparkleBrush version ready — reopen the app to update');
+              }
+            });
+          });
+        }).catch(() => {});
+      });
+    }
+    refreshInstallButton();
 
     // Initial Render
     window.addEventListener('load', () => {
