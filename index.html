@@ -16,6 +16,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -291,7 +292,7 @@
       <div class="flex items-center gap-3">
         <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v11</span></h1>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v12</span></h1>
           <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
           <span id="syncStatus" class="inline-block mt-1 px-2 py-0.5 rounded-full pill-soft text-[11px] font-bold">📴 Local only</span>
         </div>
@@ -309,6 +310,8 @@
     </header>
 
     <button id="installBtn" class="btn-accent w-full py-3 rounded-3xl font-bold text-base shadow-lg hidden">📲 Install SparkleBrush app</button>
+
+    <button id="reminderBtn" class="w-full py-3 rounded-3xl font-bold text-base shadow-lg bg-black/10 hover:bg-black/20">🔔 Turn on brush reminders</button>
 
     <!-- Profile Switcher -->
     <section class="grid grid-cols-2 gap-3">
@@ -550,6 +553,15 @@
         <button id="coinPlusBtn" class="px-3 py-1.5 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-sm transition">+10</button>
       </div>
       <hr class="border-black/10 my-2" />
+      <hr class="border-black/10 my-2" />
+      <div class="text-sm font-bold opacity-85">🔔 Reminder times</div>
+      <p class="text-xs font-semibold opacity-75">Only devices that haven't brushed get nudged. Same times for Mum and Dad.</p>
+      <div class="flex items-center justify-center gap-2 flex-wrap">
+        <label class="text-sm font-bold">☀️ <input id="reminderAmTime" type="time" value="07:30" class="rounded-xl px-2 py-1 bg-black/10 font-bold" /></label>
+        <label class="text-sm font-bold">🌙 <input id="reminderPmTime" type="time" value="19:30" class="rounded-xl px-2 py-1 bg-black/10 font-bold" /></label>
+        <button id="saveReminderTimesBtn" class="px-3 py-2 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-xs sm:text-sm transition">Save times</button>
+      </div>
+      <hr class="border-black/10 my-2" />
       <div class="text-sm font-bold opacity-85">📱 This device</div>
       <p id="deviceTypeLabel" class="text-xs font-semibold opacity-75"></p>
       <div class="flex flex-wrap justify-center gap-2">
@@ -681,7 +693,7 @@
     // not load, the app works fully locally.
     // ============================================================
     const FIREBASE_CONFIG = {
-      apiKey: 'AIzaSyBgMz04BzFX4DERHsAGqKW0gcu9X3EvgfI',
+      apiKey: '__FIREBASE_API_KEY__',
       authDomain: 'kidchat-fc8ea.firebaseapp.com',
       databaseURL: 'https://kidchat-fc8ea-default-rtdb.europe-west1.firebasedatabase.app',
       projectId: 'kidchat-fc8ea',
@@ -956,6 +968,8 @@
         firebase.auth().signInAnonymously()
           .then(() => {
             syncAuthed = true;
+            listenReminderSettings();
+            if (('Notification' in window) && Notification.permission === 'granted') registerPushReminders(false);
             syncDb.ref('.info/connected').on('value', snap => {
               syncConnected = !!snap.val();
               if (syncConnected) pushDirtyProfiles();
@@ -1003,6 +1017,7 @@
       }
       persistLocal();
       renderAll();
+      if (typeof saveDeviceRecord === 'function') saveDeviceRecord();
     }
     function renderDeviceUI() {
       const child = isChildDevice();
@@ -1920,7 +1935,8 @@
     });
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js').then(reg => {
+        window.__sbSwReg = navigator.serviceWorker.register('sw.js');
+        window.__sbSwReg.then(reg => {
           reg.addEventListener('updatefound', () => {
             const sw = reg.installing;
             if (sw) sw.addEventListener('statechange', () => {
@@ -1933,6 +1949,72 @@
       });
     }
     refreshInstallButton();
+
+    // --- Push reminders (only if not brushed; sending is done by the push Worker) ---
+    const VAPID_KEY = 'BF4gBsvJdciTa07NDsyebOcbqGjaFG04q7Bocowrb3uEcC1aZzO60xxN-aS8XHyj-7ppxOjsv09M91k_2OcxRrQ';
+    let reminderSettings = { amTime: '07:30', pmTime: '19:30' };
+    function refreshReminderButton() {
+      const btn = document.getElementById('reminderBtn');
+      if (!btn) return;
+      const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+      if (perm === 'granted') btn.textContent = '🔔 Reminders on for this device ✓';
+      else if (perm === 'denied') btn.textContent = '🔕 Reminders blocked — allow notifications in browser settings';
+      else if (perm === 'unsupported') btn.textContent = '🔕 Reminders not supported on this device';
+      else btn.textContent = '🔔 Turn on brush reminders';
+    }
+    async function registerPushReminders(fromTap) {
+      try {
+        if (!('Notification' in window) || !('serviceWorker' in navigator) || typeof firebase === 'undefined' || !firebase.messaging) {
+          if (fromTap) showToast('🔕 Reminders are not supported on this device/browser');
+          refreshReminderButton(); return false;
+        }
+        let perm = Notification.permission;
+        if (perm === 'default' && fromTap) perm = await Notification.requestPermission();
+        if (perm !== 'granted') { refreshReminderButton(); return false; }
+        const reg = window.__sbSwReg ? await window.__sbSwReg : await navigator.serviceWorker.ready;
+        const token = await firebase.messaging().getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+        if (!token) { if (fromTap) showToast('🔕 Could not register for reminders — try again'); return false; }
+        window.__sbPushToken = token;
+        await saveDeviceRecord();
+        refreshReminderButton();
+        if (fromTap) showToast('🔔 Reminders on — only if that brush has not been done');
+        return true;
+      } catch (e) {
+        if (fromTap) showToast('🔕 Reminder setup problem — check notification permission');
+        refreshReminderButton(); return false;
+      }
+    }
+    function saveDeviceRecord() {
+      if (!syncDb || !syncAuthed || !window.__sbPushToken || !deviceType) return Promise.resolve(false);
+      return syncDb.ref('sparklebrush/devices/' + getDeviceId()).set({
+        type: deviceType, token: window.__sbPushToken, reminders: true, updatedAt: Date.now()
+      }).then(() => true).catch(() => false);
+    }
+    function listenReminderSettings() {
+      if (!syncDb) return;
+      syncDb.ref('sparklebrush/settings').on('value', snap => {
+        const v = snap.val();
+        if (v && v.amTime && v.pmTime) {
+          reminderSettings = { amTime: v.amTime, pmTime: v.pmTime };
+          const am = document.getElementById('reminderAmTime');
+          const pm = document.getElementById('reminderPmTime');
+          if (am) am.value = v.amTime;
+          if (pm) pm.value = v.pmTime;
+        }
+      });
+    }
+    document.getElementById('reminderBtn').addEventListener('click', () => registerPushReminders(true));
+    document.getElementById('saveReminderTimesBtn').addEventListener('click', () => {
+      const amTime = document.getElementById('reminderAmTime').value || '07:30';
+      const pmTime = document.getElementById('reminderPmTime').value || '19:30';
+      reminderSettings = { amTime, pmTime };
+      if (syncDb && syncAuthed) {
+        syncDb.ref('sparklebrush/settings').set({ amTime, pmTime, updatedAt: Date.now() })
+          .then(() => showToast('🔔 Reminder times saved: ' + amTime + ' and ' + pmTime))
+          .catch(() => showToast('Could not save reminder times — check sync'));
+      } else showToast('Reminder times will save once synced');
+    });
+    refreshReminderButton();
 
     // Initial Render
     window.addEventListener('load', () => {
