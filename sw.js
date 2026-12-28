@@ -49,7 +49,7 @@ try {
   importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
   importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
   firebase.initializeApp({
-    apiKey: '__FIREBASE_API_KEY__',
+    apiKey: 'AIzaSyBgMz04BzFX4DERHsAGqKW0gcu9X3EvgfI',
     authDomain: 'kidchat-fc8ea.firebaseapp.com',
     databaseURL: 'https://kidchat-fc8ea-default-rtdb.europe-west1.firebasedatabase.app',
     projectId: 'kidchat-fc8ea',
