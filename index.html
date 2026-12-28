@@ -277,7 +277,8 @@
       <div class="space-y-2">
         <button id="deviceBtn0" class="btn-accent w-full px-5 py-3 rounded-2xl font-bold">🦄 Lilah's tablet</button>
         <button id="deviceBtn1" class="btn-accent w-full px-5 py-3 rounded-2xl font-bold">🚀 Josh's tablet</button>
-        <button id="deviceBtnGrown" class="w-full px-5 py-3 rounded-2xl bg-black/10 hover:bg-black/20 font-bold">👨‍👩‍👧‍👦 Grown-up phone</button>
+        <button id="deviceBtnDad" class="w-full px-5 py-3 rounded-2xl bg-black/10 hover:bg-black/20 font-bold">👨 Dad's phone</button>
+        <button id="deviceBtnMum" class="w-full px-5 py-3 rounded-2xl bg-black/10 hover:bg-black/20 font-bold">👩 Mum's phone</button>
       </div>
     </div>
   </div>
@@ -290,7 +291,7 @@
       <div class="flex items-center gap-3">
         <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v10</span></h1>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v11</span></h1>
           <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
           <span id="syncStatus" class="inline-block mt-1 px-2 py-0.5 rounded-full pill-soft text-[11px] font-bold">📴 Local only</span>
         </div>
@@ -554,7 +555,8 @@
       <div class="flex flex-wrap justify-center gap-2">
         <button id="setDevice0" class="px-3 py-2 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-xs sm:text-sm transition"></button>
         <button id="setDevice1" class="px-3 py-2 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-xs sm:text-sm transition"></button>
-        <button id="setDeviceGrown" class="px-3 py-2 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-xs sm:text-sm transition">👨‍👩‍👧‍👦 Grown-up phone</button>
+        <button id="setDeviceDad" class="px-3 py-2 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-xs sm:text-sm transition">👨 Dad's phone</button>
+        <button id="setDeviceMum" class="px-3 py-2 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-xs sm:text-sm transition">👩 Mum's phone</button>
       </div>
       <p class="text-xs font-semibold opacity-60">Tip: press and hold AM / PM to switch session — stops morning and night being done back-to-back.</p>
     </details>
@@ -679,7 +681,7 @@
     // not load, the app works fully locally.
     // ============================================================
     const FIREBASE_CONFIG = {
-      apiKey: 'AIzaSyBgMz04BzFX4DERHsAGqKW0gcu9X3EvgfI',
+      apiKey: '__FIREBASE_API_KEY__',
       authDomain: 'kidchat-fc8ea.firebaseapp.com',
       databaseURL: 'https://kidchat-fc8ea-default-rtdb.europe-west1.firebasedatabase.app',
       projectId: 'kidchat-fc8ea',
@@ -705,7 +707,7 @@
     const deviceId = getDeviceId();
     let deviceType = null;
     try { deviceType = localStorage.getItem(DEVICE_TYPE_KEY); } catch (e) {}
-    if (!['child0', 'child1', 'grownup'].includes(deviceType)) deviceType = null;
+    if (!['child0', 'child1', 'grownup', 'dad', 'mum'].includes(deviceType)) deviceType = null; // 'grownup' is the pre-v11 name for Dad's phone
 
     function loadSyncMeta() {
       try {
@@ -979,12 +981,14 @@
 
     // --- Device identity ---
     function isChildDevice() { return deviceType === 'child0' || deviceType === 'child1'; }
+    function isParentDevice() { return deviceType === 'dad' || deviceType === 'mum' || deviceType === 'grownup'; }
     function childDeviceIndex() { return deviceType === 'child1' ? 1 : 0; }
     function canSwitchTo(idx) { return !isChildDevice() || idx === childDeviceIndex(); }
     function deviceTypeLabel() {
       if (deviceType === 'child0') return state.profiles[0].name + "'s tablet";
       if (deviceType === 'child1') return state.profiles[1].name + "'s tablet";
-      if (deviceType === 'grownup') return 'Grown-up phone';
+      if (deviceType === 'dad' || deviceType === 'grownup') return "Dad's phone";
+      if (deviceType === 'mum') return "Mum's phone";
       return 'Not set yet';
     }
     function applyDeviceType(type) {
@@ -1831,10 +1835,12 @@
     // pill for 2.5 seconds to reopen the device choice.
     document.getElementById('deviceBtn0').addEventListener('click', () => applyDeviceType('child0'));
     document.getElementById('deviceBtn1').addEventListener('click', () => applyDeviceType('child1'));
-    document.getElementById('deviceBtnGrown').addEventListener('click', () => applyDeviceType('grownup'));
+    document.getElementById('deviceBtnDad').addEventListener('click', () => applyDeviceType('dad'));
+    document.getElementById('deviceBtnMum').addEventListener('click', () => applyDeviceType('mum'));
     document.getElementById('setDevice0').addEventListener('click', () => applyDeviceType('child0'));
     document.getElementById('setDevice1').addEventListener('click', () => applyDeviceType('child1'));
-    document.getElementById('setDeviceGrown').addEventListener('click', () => applyDeviceType('grownup'));
+    document.getElementById('setDeviceDad').addEventListener('click', () => applyDeviceType('dad'));
+    document.getElementById('setDeviceMum').addEventListener('click', () => applyDeviceType('mum'));
     let syncHoldTimer = null;
     const syncPill = document.getElementById('syncStatus');
     syncPill.addEventListener('pointerdown', () => {
