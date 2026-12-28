@@ -6,7 +6,7 @@ jobs:
   substitute:
     runs-on: ubuntu-latest
     env:
-      KEY: ${{ secrets.FIREBASE_API_KEY }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - run: 'sed -i "s/AIzaSyC5HvYI4kD5t-7v3s4U3z5L5m3K2q5X9w8/$KEY/g; s/__FIREBASE_API_KEY__/$KEY/g" index.html sw.js && test -n "$KEY" && ! grep -q __FIREBASE_API_KEY__ index.html sw.js && grep -q "Build v12" index.html && grep -q reminderBtn index.html && grep -q onBackgroundMessage sw.js && rm .github/workflows/fix-placeholder.yml && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com" && git add index.html sw.js .github/workflows/fix-placeholder.yml && git commit -m "SparkleBrush Build v12: push reminder registration and times" && git push'
+      - run: 'set -e; curl -sf -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/u1065927-source/KidChat/contents/index.html?ref=main" -o /tmp/src.html; grep -q kidchat-fc8ea /tmp/src.html; KEY=$(grep -o "apiKey: *\"[^\"]*\"" /tmp/src.html | head -1 | sed "s/.*\"\(.*\)\"/\1/"); test -n "$KEY"; sed -i "s/AIzaSyC5HvYI4kD5t-7v3s4U3z5L5m3K2q5X9w8/$KEY/g; s/__FIREBASE_API_KEY__/$KEY/g" index.html sw.js; ! grep -q __FIREBASE_API_KEY__ index.html sw.js; grep -q "Build v12" index.html; grep -q reminderBtn index.html; grep -q onBackgroundMessage sw.js; rm .github/workflows/fix-placeholder.yml; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"; git add index.html sw.js .github/workflows/fix-placeholder.yml; git commit -m "SparkleBrush Build v12: push reminder registration and times"; git push'
