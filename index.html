@@ -284,6 +284,21 @@
     </div>
   </div>
 
+  <!-- What's New highlight: shown once per child after their next brush -->
+  <div id="whatsNewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div class="app-card rounded-3xl p-6 w-full max-w-sm shadow-2xl space-y-4 text-center">
+      <div class="text-4xl">🎉</div>
+      <h3 id="whatsNewTitle" class="text-xl font-bold">✨ New in SparkleBrush!</h3>
+      <p id="whatsNewIntro" class="text-sm font-semibold opacity-85"></p>
+      <div id="whatsNewItems" class="space-y-2 text-left"></div>
+      <div class="space-y-2">
+        <button id="whatsNewMouthwashBtn" class="btn-accent w-full px-5 py-3 rounded-2xl font-bold">🧪 Try the Mouthwash Swish</button>
+        <button id="whatsNewLearnBtn" class="w-full px-5 py-3 rounded-2xl bg-black/10 hover:bg-black/20 font-bold">🦷 Open the Learn tab</button>
+        <button id="whatsNewDismissBtn" class="w-full px-5 py-3 rounded-2xl bg-black/10 hover:bg-black/20 font-bold">Cool!</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Main Container -->
   <div class="relative z-10 max-w-3xl mx-auto px-3 sm:px-6 pt-4 space-y-4">
 
@@ -292,7 +307,7 @@
       <div class="flex items-center gap-3">
         <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v12</span></h1>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v13</span></h1>
           <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
           <span id="syncStatus" class="inline-block mt-1 px-2 py-0.5 rounded-full pill-soft text-[11px] font-bold">📴 Local only</span>
         </div>
@@ -366,9 +381,10 @@
     </section>
 
     <!-- Navigation Tabs -->
-    <nav class="app-card rounded-2xl p-1.5 shadow-lg grid grid-cols-4 gap-1.5">
+    <nav class="app-card rounded-2xl p-1.5 shadow-lg grid grid-cols-5 gap-1.5">
       <button data-tab="timer" class="tab-btn active py-2 rounded-xl font-bold text-xs sm:text-base transition-all">⏱️ Timer</button>
       <button data-tab="progress" class="tab-btn py-2 rounded-xl font-bold text-xs sm:text-base transition-all">👀 Progress</button>
+      <button data-tab="learn" class="tab-btn py-2 rounded-xl font-bold text-xs sm:text-base transition-all">🦷 Learn</button>
       <button data-tab="badges" class="tab-btn py-2 rounded-xl font-bold text-xs sm:text-base transition-all">🏅 Badges</button>
       <button data-tab="shop" class="tab-btn py-2 rounded-xl font-bold text-xs sm:text-base transition-all">🛍️ Shop</button>
     </nav>
@@ -494,6 +510,21 @@
         </button>
         <p class="text-xs font-semibold opacity-75">Brushing at the same time? Turn this on and both children get credit for one timer.</p>
       </div>
+
+      <!-- Mouthwash: once a day bonus, best at a different time from brushing -->
+      <div id="mouthwashCard" class="rounded-3xl p-4 bg-black/5 border-2 border-transparent space-y-2 text-center">
+        <h3 id="mouthwashTitle" class="text-base sm:text-lg font-bold">🧪 Mouthwash Swish</h3>
+        <p class="text-xs sm:text-sm font-semibold opacity-80">Best at a different time from brushing — like after school or after a meal. Swish for 30 seconds, then spit it out.</p>
+        <p id="mouthwashStatus" class="text-sm font-bold"></p>
+        <div id="mouthwashTimer" class="text-3xl font-bold tabular-nums">0:30</div>
+        <div class="w-full max-w-md mx-auto h-3 rounded-full bg-black/15 overflow-hidden">
+          <div id="mouthwashProgressBar" class="h-full rounded-full transition-all duration-200" style="width: 0%; background: var(--accent);"></div>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <button id="mouthwashBtn" class="btn-accent px-6 py-3 rounded-2xl font-bold shadow-lg">▶️ Start 30-second swish</button>
+          <button id="mouthwashCancelBtn" class="px-5 py-3 rounded-2xl bg-black/10 hover:bg-black/20 font-bold transition hidden">✖️ Cancel</button>
+        </div>
+      </div>
     </main>
 
     <!-- TAB: Progress (both children side by side) -->
@@ -505,6 +536,33 @@
         <div id="compareRows" class="space-y-1.5"></div>
       </div>
       <p class="text-xs font-semibold opacity-70 text-center">⭐ shows who's ahead in each one. Ties mean you're both brilliant.</p>
+    </section>
+
+    <!-- TAB: Learn (fact of the day, daily quiz, brushing guide) -->
+    <section id="tab-learn" class="app-card rounded-3xl p-4 sm:p-6 shadow-xl hidden space-y-5">
+      <h2 class="text-xl font-bold text-center">🦷 Learn &amp; Play</h2>
+      <div class="rounded-3xl p-4 bg-black/5 space-y-2 text-center">
+        <h3 class="text-base sm:text-lg font-bold">🌟 Tooth Fact of the Day</h3>
+        <p id="factText" class="text-sm sm:text-base font-semibold"></p>
+        <button id="factBtn" class="px-5 py-2.5 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-sm sm:text-base transition">🎲 Another fact</button>
+      </div>
+      <div class="rounded-3xl p-4 bg-black/5 space-y-3 text-center">
+        <h3 class="text-base sm:text-lg font-bold">🧠 Daily Tooth Quiz</h3>
+        <p id="quizStatus" class="text-sm font-semibold opacity-85"></p>
+        <div id="quizArea" class="space-y-3"></div>
+      </div>
+      <div class="space-y-3">
+        <h3 class="text-base sm:text-lg font-bold text-center">🪥 How to Brush Like a Pro</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div class="rounded-2xl p-3 bg-black/5 text-center space-y-1"><div class="text-3xl">🫛</div><div class="font-bold text-sm">Pea-sized toothpaste</div><div class="text-xs font-semibold opacity-80">A pea-sized blob of fluoride toothpaste is plenty.</div></div>
+          <div class="rounded-2xl p-3 bg-black/5 text-center space-y-1"><div class="text-3xl">🔄</div><div class="font-bold text-sm">Gentle little circles</div><div class="text-xs font-semibold opacity-80">Brush gently in small circles — no hard scrubbing!</div></div>
+          <div class="rounded-2xl p-3 bg-black/5 text-center space-y-1"><div class="text-3xl">🦷</div><div class="font-bold text-sm">Along the gumline</div><div class="text-xs font-semibold opacity-80">Tilt the brush and clean where teeth meet gums.</div></div>
+          <div class="rounded-2xl p-3 bg-black/5 text-center space-y-1"><div class="text-3xl">🧭</div><div class="font-bold text-sm">All four corners</div><div class="text-xs font-semibold opacity-80">Top-left, top-right, bottom-left, bottom-right — fronts, backs and chewing tops.</div></div>
+          <div class="rounded-2xl p-3 bg-black/5 text-center space-y-1"><div class="text-3xl">⏱️</div><div class="font-bold text-sm">Two whole minutes</div><div class="text-xs font-semibold opacity-80">Morning and night, every day. The timer helps!</div></div>
+          <div class="rounded-2xl p-3 bg-black/5 text-center space-y-1"><div class="text-3xl">💦</div><div class="font-bold text-sm">Spit, don’t rinse</div><div class="text-xs font-semibold opacity-80">Spit the toothpaste out but don’t rinse, so the fluoride keeps protecting.</div></div>
+          <div class="rounded-2xl p-3 bg-black/5 text-center space-y-1"><div class="text-3xl">🧪</div><div class="font-bold text-sm">Mouthwash later</div><div class="text-xs font-semibold opacity-80">Use mouthwash at a different time, like after school or after a meal.</div></div>
+        </div>
+      </div>
     </section>
 
     <!-- TAB: Badges -->
@@ -554,6 +612,13 @@
       </div>
       <hr class="border-black/10 my-2" />
       <hr class="border-black/10 my-2" />
+      <div class="text-sm font-bold opacity-85">🧪 Mouthwash</div>
+      <p class="text-xs font-semibold opacity-75">Turn the mouthwash swish on or off for each child.</p>
+      <div class="flex justify-center gap-2">
+        <button id="mouthwashToggle0" class="px-4 py-2 rounded-2xl font-bold text-sm transition"></button>
+        <button id="mouthwashToggle1" class="px-4 py-2 rounded-2xl font-bold text-sm transition"></button>
+      </div>
+      <hr class="border-black/10 my-2" />
       <div class="text-sm font-bold opacity-85">🔔 Reminder times</div>
       <p class="text-xs font-semibold opacity-75">Only devices that haven't brushed get nudged. Same times for Mum and Dad.</p>
       <div class="flex items-center justify-center gap-2 flex-wrap">
@@ -600,7 +665,11 @@
       { id: 'shopper', icon: '🎁', name: 'Style Star', desc: 'Unlock an avatar in the Shop' },
       { id: 'streak_14', icon: '🌟', name: '14-Day Pro', desc: '14-day twice-daily streak' },
       { id: 'coin_200', icon: '🏆', name: 'Coin Champion', desc: 'Collect 200 total coins' },
-      { id: 'sessions_50', icon: '💎', name: 'Sparkle Veteran', desc: 'Finish 50 brushing sessions' }
+      { id: 'sessions_50', icon: '💎', name: 'Sparkle Veteran', desc: 'Finish 50 brushing sessions' },
+      { id: 'mouthwash_1', icon: '🧪', name: 'First Swish', desc: 'Finish your first mouthwash swish' },
+      { id: 'mouthwash_7', icon: '🫧', name: 'Swish Star', desc: 'Finish 7 mouthwash swishes' },
+      { id: 'mouthwash_30', icon: '🌊', name: 'Swish Champion', desc: 'Finish 30 mouthwash swishes' },
+      { id: 'brainy_brusher', icon: '🧠', name: 'Brainy Brusher', desc: 'Score 3/3 on the Daily Tooth Quiz' }
     ];
 
     const SHOP_ITEMS = [
@@ -619,6 +688,77 @@
       { id: 'ufo', icon: '🛸', name: 'Galaxy UFO', price: 220 }
     ];
 
+
+    // --- What's New highlight (bump version in a later build to re-trigger once per child) ---
+    const WHATS_NEW = {
+      version: 'v13',
+      title: '✨ New in SparkleBrush!',
+      items: [
+        { icon: '🧪', title: 'Mouthwash Swish', desc: 'A 30-second swish timer on the Timer tab — earn +5 coins once a day!', action: 'mouthwash' },
+        { icon: '🦷', title: 'Learn tab', desc: 'A tooth fact every day, a mini quiz for coins, and a how-to-brush guide.', action: 'learn' }
+      ]
+    };
+
+    const TOOTH_FACTS = [
+      'Tooth enamel is the hardest substance in your whole body — even harder than bone!',
+      'Fluoride in toothpaste helps protect your teeth and repair tiny weak spots.',
+      'Plaque is a sticky film of germs that builds up on teeth every day.',
+      'Plaque germs love sugar. They turn it into acid that can make holes in teeth.',
+      'Children usually have 20 baby teeth.',
+      'Grown-ups usually have 32 teeth, including wisdom teeth.',
+      'Your baby teeth started forming before you were even born!',
+      'A toothbrush should be replaced about every 3 months, or sooner if the bristles splay out.',
+      'Brushing for 2 minutes, twice a day, keeps plaque monsters away.',
+      'After brushing, spit the toothpaste out but do not rinse — the fluoride keeps working.',
+      'Mouthwash works best at a different time from brushing, like after school or after a meal.',
+      'Your back teeth are called molars. They are wide and strong for grinding food.',
+      'Your front teeth are called incisors. They cut into food like little scissors.',
+      'The pointy teeth are called canines. They help grip and tear food.',
+      'Your tongue helps you taste food and move it around while you chew.',
+      'Spit (saliva) helps wash away food and protect your teeth.',
+      'Water is the best drink for teeth — it has no sugar and no acid.',
+      'Fizzy drinks contain acid that can soften tooth enamel.',
+      'Milk and cheese contain calcium, which helps keep teeth and bones strong.',
+      'A dentist can spot tiny problems hiding where you cannot see them.',
+      'Cleaning between teeth reaches places a toothbrush cannot. Ask a grown-up to help.',
+      'Healthy gums are pink and firm. If your gums bleed, tell a grown-up.',
+      'Sharks grow new teeth all their lives. Humans only get two sets, so look after yours!',
+      'Brushing too hard can hurt your gums. Gentle little circles are best.',
+      'A pea-sized blob of toothpaste is plenty for brushing.',
+      'Baby teeth matter! They hold the space for your grown-up teeth.',
+      'Brushing before bed is extra important because you make less protective saliva while you sleep.',
+      'Snacking on sugary things lots of times a day is worse for teeth than having them once with a meal.',
+      'Enamel cannot grow back like skin can, which is why protecting it matters.',
+      'Teeth help you talk clearly — try saying “sparkle” without yours!'
+    ];
+
+    const QUIZ_QUESTIONS = [
+      { q: 'How long should you brush your teeth for?', options: ['30 seconds', '2 minutes', '10 minutes'], answer: 1, why: 'Two whole minutes, morning and night!' },
+      { q: 'How many times a day should you brush?', options: ['Once a week', 'Once a day', 'Twice a day'], answer: 2, why: 'Morning and night, every day.' },
+      { q: 'How much toothpaste do you need?', options: ['A pea-sized blob', 'A whole tube', 'None at all'], answer: 0, why: 'A pea-sized blob of fluoride toothpaste is plenty.' },
+      { q: 'After brushing, what should you do?', options: ['Rinse with lots of water', 'Spit, but do not rinse', 'Swallow the toothpaste'], answer: 1, why: 'Spitting without rinsing lets the fluoride keep protecting your teeth.' },
+      { q: 'What is plaque?', options: ['A sticky film of germs on teeth', 'A type of toothpaste', 'A shiny tooth'], answer: 0, why: 'Plaque is the sticky germ film brushing removes.' },
+      { q: 'What does fluoride do?', options: ['Makes teeth fall out', 'Colours teeth blue', 'Helps protect and repair teeth'], answer: 2, why: 'Fluoride helps protect enamel and repair tiny weak spots.' },
+      { q: 'When is mouthwash best used?', options: ['Straight after brushing', 'At a different time, like after school', 'Instead of brushing'], answer: 1, why: 'Using it at a different time stops it washing away the fluoride from toothpaste.' },
+      { q: 'How many baby teeth do children usually have?', options: ['10', '20', '50'], answer: 1, why: 'Children usually have 20 baby teeth.' },
+      { q: 'How many teeth do grown-ups usually have?', options: ['32', '12', '100'], answer: 0, why: 'Grown-ups usually have 32 teeth, including wisdom teeth.' },
+      { q: 'What are your wide back teeth called?', options: ['Incisors', 'Canines', 'Molars'], answer: 2, why: 'Molars grind up food.' },
+      { q: 'What are your front teeth called?', options: ['Incisors', 'Molars', 'Wisdom teeth'], answer: 0, why: 'Incisors cut into food.' },
+      { q: 'Which teeth are the pointy ones?', options: ['Molars', 'Canines', 'Baby teeth'], answer: 1, why: 'Canines are the pointy teeth that grip and tear food.' },
+      { q: 'When should you get a new toothbrush?', options: ['Never', 'Every day', 'About every 3 months, or if bristles splay'], answer: 2, why: 'Worn-out bristles do not clean as well.' },
+      { q: 'How should you brush?', options: ['Gentle little circles', 'Scrub as hard as you can', 'Only the front teeth'], answer: 0, why: 'Gentle circles clean well without hurting gums.' },
+      { q: 'Which drink is best for teeth?', options: ['Fizzy cola', 'Water', 'Sweet juice'], answer: 1, why: 'Water has no sugar and no acid.' },
+      { q: 'What do plaque germs make from sugar?', options: ['Bubbles', 'Acid that can make holes', 'Toothpaste'], answer: 1, why: 'The acid they make can damage teeth.' },
+      { q: 'Why is brushing before bed so important?', options: ['It makes you sleepy', 'You make less protective saliva while asleep', 'Teeth grow at night only'], answer: 1, why: 'Less saliva at night means less natural protection.' },
+      { q: 'What should you do if your gums bleed?', options: ['Stop brushing forever', 'Tell a grown-up', 'Brush much harder'], answer: 1, why: 'A grown-up or dentist can check your gums.' },
+      { q: 'What cleans between your teeth?', options: ['Floss or interdental brushes, with grown-up help', 'Your fingernails', 'Nothing can'], answer: 0, why: 'Cleaning between teeth reaches where a brush cannot.' },
+      { q: 'What is enamel?', options: ['The hard outer layer of a tooth', 'A type of sweet', 'The pink part of your mouth'], answer: 0, why: 'Enamel is the hardest substance in your body.' },
+      { q: 'Why do we visit the dentist?', options: ['To buy toothpaste', 'To check teeth and spot tiny problems', 'To get new teeth'], answer: 1, why: 'Dentists spot problems early, before they hurt.' },
+      { q: 'What does your tongue help you do?', options: ['Taste food', 'See in the dark', 'Hear better'], answer: 0, why: 'Your tongue helps you taste and move food around.' },
+      { q: 'What does saliva (spit) do?', options: ['Makes holes in teeth', 'Helps wash away food and protect teeth', 'Nothing at all'], answer: 1, why: 'Saliva is one of your mouth’s natural protectors.' },
+      { q: 'Which parts of your mouth should you brush?', options: ['Only the top teeth', 'Only the front teeth', 'All four corners — fronts, backs and tops'], answer: 2, why: 'Every corner, every side, every time!' }
+    ];
+
     // State Management
     function getDefaultState() {
       return {
@@ -633,6 +773,10 @@
             totalCoins: 0,
             sessions: 0,
             dailyLog: {},
+            mouthwashLog: {},
+            quizLog: {},
+            mouthwashEnabled: true,
+            whatsNewSeen: '',
             badges: [],
             unlocked: ['unicorn', 'rocket']
           },
@@ -644,6 +788,10 @@
             totalCoins: 0,
             sessions: 0,
             dailyLog: {},
+            mouthwashLog: {},
+            quizLog: {},
+            mouthwashEnabled: true,
+            whatsNewSeen: '',
             badges: [],
             unlocked: ['unicorn', 'rocket']
           }
@@ -674,6 +822,7 @@
     }
 
     let state = loadState();
+    state.profiles = [normalizeProfile(state.profiles[0], 0), normalizeProfile(state.profiles[1], 1)];
     let selectedSession = new Date().getHours() < 12 ? 'am' : 'pm';
     let remainingSeconds = TOTAL_SECONDS;
     let timerInterval = null;
@@ -760,6 +909,15 @@
         : (v && typeof v === 'object')
           ? Object.keys(v).filter(k => /^\d+$/.test(k)).sort((x, y) => x - y).map(k => v[k])
           : [];
+      const mouthwashLog = {};
+      Object.entries(p.mouthwashLog || {}).forEach(([date, v]) => {
+        if (v) mouthwashLog[date] = true;
+      });
+      const quizLog = {};
+      Object.entries(p.quizLog || {}).forEach(([date, e]) => {
+        const score = e && Number.isFinite(e.score) ? Math.max(0, Math.min(3, Math.round(e.score))) : null;
+        if (score !== null) quizLog[date] = { score };
+      });
       const badgesIn = toArray(p.badges);
       const unlockedIn = toArray(p.unlocked);
       const out = {
@@ -770,6 +928,10 @@
         totalCoins: Number.isFinite(p.totalCoins) ? p.totalCoins : 0,
         sessions: Number.isFinite(p.sessions) ? p.sessions : 0,
         dailyLog,
+        mouthwashLog,
+        quizLog,
+        mouthwashEnabled: p.mouthwashEnabled === false ? false : true,
+        whatsNewSeen: typeof p.whatsNewSeen === 'string' ? p.whatsNewSeen : '',
         badges: [...new Set(badgesIn)],
         unlocked: unlockedIn.length ? [...new Set(unlockedIn)] : [...base.unlocked]
       };
@@ -793,6 +955,11 @@
     }
     function contentKey(p, idx) { return stableStringify(profileContent(p, idx)); }
 
+    function whatsNewRank(v) {
+      const m = /^v(\d+)$/.exec(typeof v === 'string' ? v : '');
+      return m ? parseInt(m[1], 10) : 0;
+    }
+
     // Merge, never overwrite: brushes union, counters max, collections
     // union, identity from whoever has brushed more (tie: first arg).
     function mergeProfiles(a, b) {
@@ -808,6 +975,19 @@
           dailyLog[date].pm = dailyLog[date].pm || !!e.pm;
         });
       });
+      const mouthwashLog = {};
+      [pa.mouthwashLog, pb.mouthwashLog].forEach(log => {
+        Object.entries(log || {}).forEach(([date, v]) => { if (v) mouthwashLog[date] = true; });
+      });
+      const quizLog = {};
+      [pa.quizLog, pb.quizLog].forEach(log => {
+        Object.entries(log || {}).forEach(([date, e]) => {
+          const score = e && Number.isFinite(e.score) ? e.score : 0;
+          if (!quizLog[date] || score > quizLog[date].score) quizLog[date] = { score };
+        });
+      });
+      const whatsNewSeen = whatsNewRank(pb.whatsNewSeen) > whatsNewRank(pa.whatsNewSeen)
+        ? pb.whatsNewSeen : pa.whatsNewSeen;
       const newer = (pb._updatedAt || 0) > (pa._updatedAt || 0) ? pb : pa;
       return normalizeProfile({
         name: identity.name,
@@ -817,6 +997,10 @@
         totalCoins: Math.max(pa.totalCoins, pb.totalCoins),
         sessions: Math.max(pa.sessions, pb.sessions),
         dailyLog,
+        mouthwashLog,
+        quizLog,
+        mouthwashEnabled: identity.mouthwashEnabled,
+        whatsNewSeen,
         badges: [...new Set([...pa.badges, ...pb.badges])],
         unlocked: [...new Set([...pa.unlocked, ...pb.unlocked])],
         _updatedAt: Math.max(pa._updatedAt || 0, pb._updatedAt || 0) || undefined,
@@ -1045,6 +1229,8 @@
         return false;
       }
       state.activeIndex = idx;
+      cancelMouthwashTimer(false);
+      if (quizState && quizState.profileIndex !== idx) quizState = null;
       resetTimer();
       saveState();
       renderAll();
@@ -1238,6 +1424,7 @@
       document.getElementById('quadrantLabel').textContent = '✨ Sparkly Clean! Great Job!';
       document.getElementById('coachLine').textContent = 'Spit out the toothpaste — no need to rinse. See you ' + (selectedSession === 'am' ? 'tonight! 🌙' : 'in the morning! ☀️');
       showToast('🎉 ' + results.join(' • '));
+      maybeShowWhatsNew(togetherMode ? [0, 1] : [state.activeIndex], togetherMode);
     }
 
     function checkBadges(p) {
@@ -1258,6 +1445,326 @@
       if ((p.sessions || 0) >= 50) add('sessions_50');
       if ((p.totalCoins || 0) >= 50) add('coin_50');
       if ((p.unlocked || []).length > 2) add('shopper');
+      const swishes = mouthwashCount(p);
+      if (swishes >= 1) add('mouthwash_1');
+      if (swishes >= 7) add('mouthwash_7');
+      if (swishes >= 30) add('mouthwash_30');
+      if (Object.values(p.quizLog || {}).some(e => e && e.score >= 3)) add('brainy_brusher');
+    }
+
+
+    // ============================================================
+    // Mouthwash swish (once a day, +5 coins, no race/streak impact)
+    // ============================================================
+    const MOUTHWASH_SECONDS = 30;
+    let mouthwashRunning = false;
+    let mouthwashEndAt = null;
+    let mouthwashInterval = null;
+    let mouthwashProfileIndex = null;
+
+    function mouthwashCount(p) {
+      return Object.values(p.mouthwashLog || {}).filter(Boolean).length;
+    }
+    function mouthwashDoneOn(p, dateKey) {
+      return !!((p.mouthwashLog || {})[dateKey]);
+    }
+    // Credits a finished swish. Coins once per day; repeats are practice.
+    function completeMouthwash(profileIndex, dateKey = getDateKey()) {
+      const p = state.profiles[profileIndex];
+      if (p.mouthwashEnabled === false) return { earned: 0, practice: false, disabled: true };
+      if (!p.mouthwashLog) p.mouthwashLog = {};
+      if (p.mouthwashLog[dateKey]) return { earned: 0, practice: true };
+      p.mouthwashLog[dateKey] = true;
+      p.coins = (p.coins || 0) + 5;
+      p.totalCoins = (p.totalCoins || 0) + 5;
+      checkBadges(p);
+      saveState();
+      return { earned: 5, practice: false };
+    }
+    function mouthwashRemaining() {
+      if (!mouthwashRunning || !mouthwashEndAt) return MOUTHWASH_SECONDS;
+      return Math.max(0, Math.ceil((mouthwashEndAt - Date.now()) / 1000));
+    }
+    function renderMouthwash() {
+      const p = getActiveProfile();
+      const card = document.getElementById('mouthwashCard');
+      if (!card) return;
+      card.classList.toggle('hidden', p.mouthwashEnabled === false);
+      document.getElementById('mouthwashTitle').textContent = `🧪 Mouthwash Swish — ${p.name}`;
+      const done = mouthwashDoneOn(p, getDateKey());
+      document.getElementById('mouthwashStatus').textContent = mouthwashRunning
+        ? 'Swish, swish, swish… keep going!'
+        : done
+        ? 'Done today ✓ +5 coins earned. Another swish is just for practice.'
+        : 'Not done today — finish a swish to earn +5 coins!';
+      const remaining = mouthwashRemaining();
+      document.getElementById('mouthwashTimer').textContent = `0:${String(remaining).padStart(2, '0')}`;
+      const pct = Math.min(100, ((MOUTHWASH_SECONDS - remaining) / MOUTHWASH_SECONDS) * 100);
+      document.getElementById('mouthwashProgressBar').style.width = `${mouthwashRunning ? pct : 0}%`;
+      const btn = document.getElementById('mouthwashBtn');
+      btn.textContent = mouthwashRunning ? '🧪 Swishing…' : done ? '▶️ Practice swish (already done ✓)' : '▶️ Start 30-second swish';
+      btn.disabled = mouthwashRunning;
+      document.getElementById('mouthwashCancelBtn').classList.toggle('hidden', !mouthwashRunning);
+    }
+    function startMouthwashTimer() {
+      const idx = isChildDevice() ? childDeviceIndex() : state.activeIndex;
+      const p = state.profiles[idx];
+      if (p.mouthwashEnabled === false) { showToast('🧪 Mouthwash is turned off for ' + p.name); return false; }
+      if (mouthwashRunning) return false;
+      mouthwashProfileIndex = idx;
+      mouthwashRunning = true;
+      mouthwashEndAt = Date.now() + MOUTHWASH_SECONDS * 1000;
+      playChime('start');
+      requestWakeLock();
+      renderMouthwash();
+      clearInterval(mouthwashInterval);
+      mouthwashInterval = setInterval(() => {
+        if (mouthwashRemaining() <= 0) finishMouthwashTimer();
+        else renderMouthwash();
+      }, 200);
+      return true;
+    }
+    function finishMouthwashTimer() {
+      const idx = mouthwashProfileIndex;
+      clearInterval(mouthwashInterval);
+      mouthwashInterval = null;
+      mouthwashRunning = false;
+      mouthwashEndAt = null;
+      mouthwashProfileIndex = null;
+      releaseWakeLock();
+      const result = completeMouthwash(idx);
+      playChime('win');
+      if (navigator.vibrate) navigator.vibrate([80, 50, 160]);
+      if (result.earned > 0) launchConfetti();
+      renderAll();
+      showToast(result.disabled
+        ? '🧪 Mouthwash is turned off'
+        : result.practice
+        ? `🧪 Practice swish done, ${state.profiles[idx].name} — already earned today's +5 ✓`
+        : `🧪 Swish done, ${state.profiles[idx].name}! +5 coins. Spit it out!`);
+    }
+    function cancelMouthwashTimer(showMsg = true) {
+      if (!mouthwashRunning) return false;
+      clearInterval(mouthwashInterval);
+      mouthwashInterval = null;
+      mouthwashRunning = false;
+      mouthwashEndAt = null;
+      mouthwashProfileIndex = null;
+      releaseWakeLock();
+      renderMouthwash();
+      if (showMsg) showToast('🧪 Swish cancelled — no coins this time');
+      return true;
+    }
+    // Grown-ups only: per-child mouthwash on/off (synced on the profile).
+    function toggleMouthwashEnabled(profileIndex) {
+      if (!isParentDevice()) return false;
+      const p = state.profiles[profileIndex];
+      p.mouthwashEnabled = p.mouthwashEnabled === false ? true : false;
+      if (p.mouthwashEnabled === false && mouthwashRunning && mouthwashProfileIndex === profileIndex) {
+        cancelMouthwashTimer(false);
+      }
+      saveState();
+      renderAll();
+      showToast(`🧪 Mouthwash ${p.mouthwashEnabled ? 'ON' : 'OFF'} for ${p.name}`);
+      return true;
+    }
+    function renderMouthwashToggles() {
+      state.profiles.forEach((prof, idx) => {
+        const btn = document.getElementById(`mouthwashToggle${idx}`);
+        if (!btn) return;
+        const on = prof.mouthwashEnabled !== false;
+        btn.textContent = `${prof.avatar} ${prof.name}: ${on ? 'ON ✓' : 'OFF'}`;
+        btn.className = `px-4 py-2 rounded-2xl font-bold text-sm transition ${on ? 'btn-accent' : 'bg-black/10'}`;
+      });
+    }
+
+    // ============================================================
+    // Learn tab: fact of the day + daily quiz (coins once a day)
+    // ============================================================
+    let factOffset = 0;
+    let quizState = null;
+
+    function dayNumber(dateKey) {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+    }
+    function factForDate(dateKey, offset = 0) {
+      const n = TOOTH_FACTS.length;
+      return TOOTH_FACTS[(((dayNumber(dateKey) + offset) % n) + n) % n];
+    }
+    // 3 questions a day, deterministic by date, offset per child so
+    // siblings do not get identical sets.
+    function quizQuestionsFor(dateKey, profileIndex) {
+      const n = QUIZ_QUESTIONS.length;
+      const start = (((dayNumber(dateKey) * 5 + profileIndex * 11) % n) + n) % n;
+      return [0, 7, 14].map(step => QUIZ_QUESTIONS[(start + step) % n]);
+    }
+    // Coins once per day (+2 per correct). Replays keep the best score
+    // (so a perfect replay still earns the badge) but earn no more coins.
+    function creditQuiz(profileIndex, score, dateKey = getDateKey()) {
+      const p = state.profiles[profileIndex];
+      const clamped = Math.max(0, Math.min(3, Math.round(score)));
+      if (!p.quizLog) p.quizLog = {};
+      const existing = p.quizLog[dateKey];
+      const earned = existing ? 0 : clamped * 2;
+      p.quizLog[dateKey] = { score: Math.max(existing ? existing.score : 0, clamped) };
+      if (earned > 0) {
+        p.coins = (p.coins || 0) + earned;
+        p.totalCoins = (p.totalCoins || 0) + earned;
+      }
+      checkBadges(p);
+      saveState();
+      return earned;
+    }
+    function startQuiz() {
+      const idx = isChildDevice() ? childDeviceIndex() : state.activeIndex;
+      quizState = {
+        profileIndex: idx,
+        dateKey: getDateKey(),
+        questions: quizQuestionsFor(getDateKey(), idx),
+        qIndex: 0,
+        score: 0,
+        answered: false,
+        feedback: '',
+        finished: false,
+        earned: 0
+      };
+      renderLearn();
+      return quizState;
+    }
+    function answerQuiz(choice) {
+      if (!quizState || quizState.finished || quizState.answered) return false;
+      const q = quizState.questions[quizState.qIndex];
+      quizState.answered = true;
+      if (choice === q.answer) {
+        quizState.score++;
+        quizState.feedback = '🎉 Correct! ' + q.why;
+        playChime('switch');
+      } else {
+        quizState.feedback = '💪 Good try! ' + q.why;
+      }
+      renderLearn();
+      return true;
+    }
+    function nextQuizQuestion() {
+      if (!quizState || quizState.finished || !quizState.answered) return false;
+      if (quizState.qIndex < quizState.questions.length - 1) {
+        quizState.qIndex++;
+        quizState.answered = false;
+        quizState.feedback = '';
+        renderLearn();
+      } else {
+        finishQuiz();
+      }
+      return true;
+    }
+    function finishQuiz() {
+      if (!quizState || quizState.finished) return 0;
+      quizState.finished = true;
+      quizState.earned = creditQuiz(quizState.profileIndex, quizState.score, quizState.dateKey);
+      if (quizState.score >= 3) { playChime('win'); launchConfetti(); }
+      renderAll();
+      showToast(quizState.earned > 0
+        ? `🧠 Quiz done: ${quizState.score}/3 — +${quizState.earned} coins!`
+        : `🧠 Quiz done: ${quizState.score}/3 — coins already earned today ✓`);
+      return quizState.earned;
+    }
+    function learnEl(tag, className, text) {
+      const el = document.createElement(tag);
+      if (className) el.className = className;
+      if (text) el.textContent = text;
+      return el;
+    }
+    function renderLearn() {
+      const factEl = document.getElementById('factText');
+      if (!factEl) return;
+      factEl.textContent = factForDate(getDateKey(), factOffset);
+      const idx = isChildDevice() ? childDeviceIndex() : state.activeIndex;
+      const p = state.profiles[idx];
+      const todayQuiz = (p.quizLog || {})[getDateKey()];
+      if (quizState && quizState.dateKey !== getDateKey()) quizState = null;
+      document.getElementById('quizStatus').textContent = todayQuiz
+        ? `${p.name} scored ${todayQuiz.score}/3 today ⭐ Play again for fun — coins already earned.`
+        : `3 questions for ${p.name} today — earn +2 coins for each right answer!`;
+      const area = document.getElementById('quizArea');
+      area.innerHTML = '';
+      if (!quizState || quizState.profileIndex !== idx) {
+        const btn = learnEl('button', 'btn-accent px-6 py-3 rounded-2xl font-bold shadow-lg',
+          todayQuiz ? '🔁 Play again for fun' : '▶️ Start today’s quiz');
+        btn.addEventListener('click', startQuiz);
+        area.appendChild(btn);
+        return;
+      }
+      if (quizState.finished) {
+        area.appendChild(learnEl('div', 'text-lg font-bold',
+          `🏁 ${p.name} scored ${quizState.score}/3${quizState.score >= 3 ? ' — perfect! 🧠 Brainy Brusher!' : ''}`));
+        const btn = learnEl('button', 'px-6 py-3 rounded-2xl bg-black/10 hover:bg-black/20 font-bold', '🔁 Play again for fun');
+        btn.addEventListener('click', startQuiz);
+        area.appendChild(btn);
+        return;
+      }
+      const q = quizState.questions[quizState.qIndex];
+      area.appendChild(learnEl('div', 'text-xs font-bold opacity-75',
+        `Question ${quizState.qIndex + 1} of 3 • Score so far: ${quizState.score}`));
+      area.appendChild(learnEl('div', 'text-base sm:text-lg font-bold', q.q));
+      q.options.forEach((option, i) => {
+        const isAnswer = i === q.answer;
+        const btn = learnEl('button',
+          `w-full px-5 py-3 rounded-2xl font-bold text-left transition ${quizState.answered && isAnswer ? 'bg-emerald-500 text-white' : 'bg-black/10 hover:bg-black/20'}`,
+          option);
+        btn.disabled = quizState.answered;
+        btn.addEventListener('click', () => answerQuiz(i));
+        area.appendChild(btn);
+      });
+      if (quizState.answered) {
+        area.appendChild(learnEl('div', 'text-sm font-bold', quizState.feedback));
+        const next = learnEl('button', 'btn-accent px-6 py-3 rounded-2xl font-bold shadow-lg',
+          quizState.qIndex < quizState.questions.length - 1 ? '➡️ Next question' : '🏁 See my score');
+        next.addEventListener('click', nextQuizQuestion);
+        area.appendChild(next);
+      }
+    }
+
+    // ============================================================
+    // What's New highlight: once per child, after their next brush.
+    // Shown/marked on child tablets; a single brush on a parent phone
+    // does not burn a child's highlight (Dad testing the timer), but
+    // Brush Together (both kids deliberately brushing) shows a combined
+    // card and marks both seen.
+    // ============================================================
+    function whatsNewPending(profileIndex) {
+      return whatsNewRank(state.profiles[profileIndex].whatsNewSeen) < whatsNewRank(WHATS_NEW.version);
+    }
+    function maybeShowWhatsNew(profileIndices, together = false) {
+      if (!isChildDevice() && !(together && isParentDevice())) return false;
+      const pending = profileIndices.filter(whatsNewPending);
+      if (!pending.length) return false;
+      pending.forEach(idx => { state.profiles[idx].whatsNewSeen = WHATS_NEW.version; });
+      saveState();
+      const names = pending.map(idx => state.profiles[idx].name);
+      document.getElementById('whatsNewTitle').textContent = WHATS_NEW.title;
+      document.getElementById('whatsNewIntro').textContent =
+        `Great brushing, ${names.join(' & ')}! Look what is new for you:`;
+      const items = document.getElementById('whatsNewItems');
+      items.innerHTML = '';
+      WHATS_NEW.items.forEach(item => {
+        const row = learnEl('div', 'rounded-2xl p-3 bg-black/5 flex items-start gap-3');
+        row.appendChild(learnEl('span', 'text-3xl', item.icon));
+        const textWrap = learnEl('div', '');
+        textWrap.appendChild(learnEl('div', 'font-bold', item.title));
+        textWrap.appendChild(learnEl('div', 'text-sm font-semibold opacity-80', item.desc));
+        row.appendChild(textWrap);
+        items.appendChild(row);
+      });
+      const modal = document.getElementById('whatsNewModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      return true;
+    }
+    function hideWhatsNew() {
+      const modal = document.getElementById('whatsNewModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
     // Timer Logic
@@ -1530,6 +2037,8 @@
         coins: prof.coins || 0,
         badges: (prof.badges || []).length,
         sessions: prof.sessions || 0,
+        mouthwash: mouthwashCount(prof),
+        mouthwashToday: !!(prof.mouthwashLog || {})[todayKey],
         trophies: getTrophyCount(state.profiles.indexOf(prof)),
         today: (prof.dailyLog || {})[todayKey] || {}
       }));
@@ -1541,9 +2050,10 @@
         for (let i = 6; i >= 0; i--) {
           const d = new Date(); d.setDate(d.getDate() - i);
           const e = (st.prof.dailyLog || {})[getDateKey(d)] || {};
+          const mw = !!((st.prof.mouthwashLog || {})[getDateKey(d)]);
           weekCells += `<div class="text-center ${i === 0 ? 'rounded-lg bg-black/15' : ''}">
             <div class="text-[9px] font-bold opacity-75">${dayLabels[d.getDay()]}</div>
-            <div class="text-[11px] leading-tight"><span class="${e.am ? '' : 'opacity-25'}">☀️</span><span class="${e.pm ? '' : 'opacity-25'}">🌙</span></div>
+            <div class="text-[11px] leading-tight"><span class="${e.am ? '' : 'opacity-25'}">☀️</span><span class="${e.pm ? '' : 'opacity-25'}">🌙</span><span class="${mw ? '' : 'opacity-25'}">🧪</span></div>
           </div>`;
         }
         const badgeIcons = BADGES.map(b =>
@@ -1553,13 +2063,14 @@
         card.innerHTML = `
           <div class="text-4xl">${st.prof.avatar}</div>
           <div class="font-bold text-lg leading-tight">${st.prof.name}</div>
-          <div class="text-sm font-bold">Today: <span class="${st.today.am ? '' : 'opacity-30'}">☀️</span> <span class="${st.today.pm ? '' : 'opacity-30'}">🌙</span></div>
+          <div class="text-sm font-bold">Today: <span class="${st.today.am ? '' : 'opacity-30'}">☀️</span> <span class="${st.today.pm ? '' : 'opacity-30'}">🌙</span> <span class="${st.mouthwashToday ? '' : 'opacity-30'}">🧪</span></div>
           <div class="grid grid-cols-7 gap-0.5">${weekCells}</div>
           <div class="text-sm font-semibold space-y-0.5">
             <div>🔥 ${st.streak} day streak</div>
             <div>🏆 Race ${st.race}/14 ${st.trophies ? '• 🏆×' + st.trophies : ''}</div>
             <div>🪙 ${st.coins} coins</div>
             <div>🪥 ${st.sessions} brushes total</div>
+            <div>🧪 ${st.mouthwash} mouthwash swishes</div>
             <div>🎭 ${(st.prof.unlocked || []).length}/${SHOP_ITEMS.length} avatars</div>
           </div>
           <div>
@@ -1575,6 +2086,7 @@
         ['🪙 Coins', stats[0].coins, stats[1].coins, v => String(v)],
         ['🏅 Badges', stats[0].badges, stats[1].badges, v => v + '/' + BADGES.length],
         ['🪥 Total brushes', stats[0].sessions, stats[1].sessions, v => String(v)],
+        ['🧪 Mouthwash swishes', stats[0].mouthwash, stats[1].mouthwash, v => String(v)],
         ['🏆 Weekly trophies', stats[0].trophies, stats[1].trophies, v => '×' + v]
       ];
       const rows = document.getElementById('compareRows');
@@ -1603,6 +2115,7 @@
         d.setDate(d.getDate() - i);
         const key = getDateKey(d);
         const entry = (profile.dailyLog && profile.dailyLog[key]) || {};
+        const mw = !!((profile.mouthwashLog || {})[key]);
         const both = entry.am && entry.pm;
 
         const cell = document.createElement('div');
@@ -1618,6 +2131,7 @@
           <div class="flex justify-center gap-0.5 text-xs sm:text-sm mt-1">
             <span class="${entry.am ? 'opacity-100' : 'opacity-25'}">☀️</span>
             <span class="${entry.pm ? 'opacity-100' : 'opacity-25'}">🌙</span>
+            <span class="${mw ? 'opacity-100' : 'opacity-25'}">🧪</span>
           </div>
         `;
         strip.appendChild(cell);
@@ -1749,6 +2263,9 @@
       renderProgress();
       if (typeof refreshInstallButton === 'function' && document.getElementById('installBtn')) refreshInstallButton();
       renderAdmin();
+      renderMouthwash();
+      renderMouthwashToggles();
+      renderLearn();
       renderWeekStrip(p);
       renderBadges(p);
       renderShop(p);
@@ -1870,15 +2387,15 @@
     document.getElementById('resetBtn').addEventListener('click', resetTimer);
 
     // Tabs
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const tab = btn.dataset.tab;
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        ['timer', 'progress', 'badges', 'shop'].forEach(t => {
-          document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
-        });
+    function showTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b =>
+        b.classList.toggle('active', b.dataset.tab === tab));
+      ['timer', 'progress', 'learn', 'badges', 'shop'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
       });
+    }
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => showTab(btn.dataset.tab));
     });
 
     // Edit Name Modal
@@ -1904,6 +2421,20 @@
       }
       editModal.classList.add('hidden');
       editModal.classList.remove('flex');
+    });
+
+    document.getElementById('mouthwashBtn').addEventListener('click', startMouthwashTimer);
+    document.getElementById('mouthwashCancelBtn').addEventListener('click', () => cancelMouthwashTimer(true));
+    document.getElementById('mouthwashToggle0').addEventListener('click', () => toggleMouthwashEnabled(0));
+    document.getElementById('mouthwashToggle1').addEventListener('click', () => toggleMouthwashEnabled(1));
+    document.getElementById('factBtn').addEventListener('click', () => { factOffset++; renderLearn(); });
+    document.getElementById('whatsNewDismissBtn').addEventListener('click', hideWhatsNew);
+    document.getElementById('whatsNewLearnBtn').addEventListener('click', () => { hideWhatsNew(); showTab('learn'); });
+    document.getElementById('whatsNewMouthwashBtn').addEventListener('click', () => {
+      hideWhatsNew();
+      showTab('timer');
+      const card = document.getElementById('mouthwashCard');
+      if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
 
     // --- Installable app (PWA) ---
