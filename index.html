@@ -321,7 +321,7 @@
       <div class="flex items-center gap-3">
         <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v15</span></h1>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v16</span></h1>
           <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
           <span id="syncStatus" class="inline-block mt-1 px-2 py-0.5 rounded-full pill-soft text-[11px] font-bold">📴 Local only</span>
         </div>
@@ -651,6 +651,9 @@
           </div>
           <button id="reminderToggleParent" role="switch" aria-checked="false" aria-label="Brush reminders on this device" class="reminder-switch"><span class="reminder-knob"></span></button>
         </div>
+      <div class="text-sm font-bold opacity-85">🔔 Kids' tablet reminders</div>
+      <p class="text-xs font-semibold opacity-75">Turn the kids' tablet reminders on or off from here. Grown-ups each control their own phone with the toggle above.</p>
+      <div id="kidDeviceList" class="space-y-2"></div>
       <hr class="border-black/10 my-2" />
       <div class="text-sm font-bold opacity-85">🔔 Reminder times</div>
       <p class="text-xs font-semibold opacity-75">Only devices that haven't brushed get nudged. Same times for Mum and Dad.</p>
@@ -918,6 +921,11 @@
     function persistRemindersChoice() {
       try { localStorage.setItem(REMINDERS_KEY, remindersEnabled ? '1' : '0'); } catch (e) {}
     }
+    // Registered reminder devices (v16): parents toggle the KIDS' tablets
+    // from Grown-ups; grown-ups' own devices are never listed/controlled.
+    let registeredDevices = {};
+    let devicesLoaded = false;
+    let lastKnownOwnDeviceUpdatedAt = 0; // stale snapshots must not undo a newer choice
 
     function loadSyncMeta() {
       try {
@@ -1202,6 +1210,7 @@
           .then(() => {
             syncAuthed = true;
             listenReminderSettings();
+            listenDevices();
             if (('Notification' in window) && Notification.permission === 'granted') registerPushReminders(false);
             syncDb.ref('.info/connected').on('value', snap => {
               syncConnected = !!snap.val();
@@ -1250,7 +1259,7 @@
       }
       persistLocal();
       renderAll();
-      if (typeof saveDeviceRecord === 'function') saveDeviceRecord();
+      if (typeof saveDeviceRecord === 'function') saveDeviceRecord(true);
     }
     function renderDeviceUI() {
       const child = isChildDevice();
@@ -2565,24 +2574,35 @@
         }
         if (label) label.textContent = status;
       });
-      // Child tablets: once on, just a tiny non-tappable status line —
-      // kids cannot turn reminders off. The toggle only shows for setup.
+      // Child tablets: once set up, just a tiny non-tappable status line —
+      // kids cannot toggle reminders themselves. The toggle only shows for
+      // first setup (permission not granted yet). If a parent turned this
+      // tablet off remotely, the tiny line says so.
       const row = document.getElementById('reminderRowChild');
       if (row) {
         const child = isChildDevice();
         row.classList.toggle('hidden', !child);
         const childToggleWrap = document.getElementById('reminderToggleChild');
         const tiny = document.getElementById('reminderTinyStatus');
-        if (tiny) tiny.classList.toggle('hidden', !(child && on));
+        const parentTurnedOff = child && perm === 'granted' && remindersEnabled === false;
+        if (tiny) {
+          tiny.classList.toggle('hidden', !(child && (on || parentTurnedOff)));
+          tiny.textContent = on ? '🔔 Reminders on' : '🔕 Reminders off — ask a grown-up';
+        }
         if (childToggleWrap && childToggleWrap.parentElement) {
-          childToggleWrap.parentElement.classList.toggle('hidden', child && on);
+          childToggleWrap.parentElement.classList.toggle('hidden', child && (on || parentTurnedOff));
         }
       }
+      renderKidDeviceList();
     }
     async function setRemindersEnabled(on) {
-      // On a child tablet, once reminders are on only a parent device
-      // (or the device-type escape hatch) can change that.
+      // On a child tablet, once reminders are set up only a parent device
+      // (or the device-type escape hatch) can change that — kids can
+      // neither turn them off nor back on after a parent turned them off.
       if (isChildDevice() && !on && remindersAreOn()) { refreshReminderToggle(); return false; }
+      if (isChildDevice() && on && remindersEnabled === false &&
+          ('Notification' in window) && Notification.permission === 'granted') { refreshReminderToggle(); return false; }
+      lastKnownOwnDeviceUpdatedAt = Date.now();
       remindersEnabled = !!on;
       persistRemindersChoice();
       refreshReminderToggle();
@@ -2594,16 +2614,16 @@
       // Turning off: write reminders:false so the Worker skips this device.
       // saveDeviceRecord needs a token; fetch one silently if we have
       // permission but no token yet this session.
-      let saved = await saveDeviceRecord();
+      let saved = await saveDeviceRecord(false);
       if (!saved && ('Notification' in window) && Notification.permission === 'granted') {
-        await registerPushReminders(false);
+        await registerPushReminders(false, false);
         saved = true;
       }
       refreshReminderToggle();
       showToast('🔕 Reminders off for this device');
       return saved;
     }
-    async function registerPushReminders(fromTap) {
+    async function registerPushReminders(fromTap, preserveRemote) {
       try {
         if (!('Notification' in window) || !('serviceWorker' in navigator) || typeof firebase === 'undefined' || !firebase.messaging) {
           if (fromTap) showToast('🔕 Reminders are not supported on this device/browser');
@@ -2616,7 +2636,8 @@
         const token = await firebase.messaging().getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
         if (!token) { if (fromTap) showToast('🔕 Could not register for reminders — try again'); return false; }
         window.__sbPushToken = token;
-        await saveDeviceRecord();
+        // Silent refresh must not re-assert true over a parent-set false.
+        await saveDeviceRecord(preserveRemote !== undefined ? preserveRemote : !fromTap);
         refreshReminderToggle();
         if (fromTap) showToast('🔔 Reminders on — only if that brush has not been done');
         return true;
@@ -2625,11 +2646,112 @@
         refreshReminderToggle(); return false;
       }
     }
-    function saveDeviceRecord() {
-      if (!syncDb || !syncAuthed || !window.__sbPushToken || !deviceType) return Promise.resolve(false);
-      return syncDb.ref('sparklebrush/devices/' + getDeviceId()).set({
-        type: deviceType, token: window.__sbPushToken, reminders: remindersAreOn(), updatedAt: Date.now()
-      }).then(() => true).catch(() => false);
+    async function saveDeviceRecord(preserveRemote) {
+      if (!syncDb || !syncAuthed || !window.__sbPushToken || !deviceType) return false;
+      if (preserveRemote) {
+        // Adopt a newer remote choice (e.g. parent turned this tablet off)
+        // instead of overwriting it with our stale local flag.
+        let rec = registeredDevices[getDeviceId()];
+        if (!devicesLoaded) {
+          try {
+            const ref = syncDb.ref('sparklebrush/devices/' + getDeviceId());
+            if (ref.once) { const snap = await ref.once('value'); rec = snap && snap.val(); }
+          } catch (e) {}
+        }
+        adoptOwnDeviceRecord(rec);
+      }
+      const updatedAt = Date.now();
+      try {
+        await syncDb.ref('sparklebrush/devices/' + getDeviceId()).set({
+          type: deviceType, token: window.__sbPushToken, reminders: remindersAreOn(), updatedAt
+        });
+        lastKnownOwnDeviceUpdatedAt = updatedAt;
+        return true;
+      } catch (e) { return false; }
+    }
+    function adoptOwnDeviceRecord(rec) {
+      if (!rec || typeof rec.reminders !== 'boolean') return false;
+      if ((rec.updatedAt || 0) < lastKnownOwnDeviceUpdatedAt) return false; // stale
+      lastKnownOwnDeviceUpdatedAt = Math.max(lastKnownOwnDeviceUpdatedAt, rec.updatedAt || 0);
+      if (remindersEnabled !== rec.reminders) {
+        remindersEnabled = rec.reminders;
+        persistRemindersChoice();
+      }
+      refreshReminderToggle();
+      return true;
+    }
+    function listenDevices() {
+      if (!syncDb) return;
+      syncDb.ref('sparklebrush/devices').on('value', snap => {
+        const v = snap.val();
+        registeredDevices = (v && typeof v === 'object') ? v : {};
+        devicesLoaded = true;
+        adoptOwnDeviceRecord(registeredDevices[getDeviceId()]);
+        renderKidDeviceList();
+      }, () => {});
+    }
+    function kidDeviceLabel(type) {
+      const idx = type === 'child1' ? 1 : 0;
+      return state.profiles[idx].avatar + ' ' + state.profiles[idx].name + "'s tablet";
+    }
+    function escapeAttr(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    // Grown-ups list: ONLY the kids' tablets. Other grown-ups' devices are
+    // never listed — each grown-up controls only their own device (above).
+    function renderKidDeviceList() {
+      const wrap = document.getElementById('kidDeviceList');
+      if (!wrap) return;
+      if (!devicesLoaded) {
+        wrap.innerHTML = '<p class="text-xs font-semibold opacity-60">Waiting for sync…</p>';
+        return;
+      }
+      const rows = [];
+      [0, 1].forEach(idx => {
+        const type = 'child' + idx;
+        const label = kidDeviceLabel(type);
+        const entries = Object.entries(registeredDevices || {})
+          .filter(([, rec]) => rec && rec.type === type)
+          .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+        if (!entries.length) {
+          rows.push('<div class="flex items-center justify-between gap-3 opacity-50">'
+            + '<div class="text-left min-w-0"><div class="text-sm font-bold">' + escapeAttr(label) + ' — not set up yet</div></div>'
+            + '<button role="switch" aria-checked="false" aria-label="Reminders for ' + escapeAttr(label) + '" class="reminder-switch" disabled><span class="reminder-knob"></span></button></div>');
+          return;
+        }
+        entries.forEach(([id, rec]) => {
+          const on = rec.reminders !== false;
+          const when = rec.updatedAt
+            ? ' • updated ' + new Date(rec.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+            : '';
+          rows.push('<div class="flex items-center justify-between gap-3">'
+            + '<div class="text-left min-w-0"><div class="text-sm font-bold">' + escapeAttr(label) + '</div>'
+            + '<p class="text-xs font-semibold opacity-75">' + (on ? 'Reminders on' : 'Reminders off') + when + '</p></div>'
+            + '<button role="switch" aria-checked="' + on + '" aria-label="Reminders for ' + escapeAttr(label) + '" data-device-id="' + escapeAttr(id) + '" class="reminder-switch kid-device-toggle"><span class="reminder-knob"></span></button></div>');
+        });
+      });
+      wrap.innerHTML = rows.join('');
+      wrap.querySelectorAll('.kid-device-toggle').forEach(btn => {
+        btn.addEventListener('click', () => toggleKidDeviceReminders(btn.dataset.deviceId));
+      });
+    }
+    async function toggleKidDeviceReminders(id) {
+      if (!isParentDevice() || id === getDeviceId()) return false;
+      const rec = registeredDevices[id];
+      if (!rec || (rec.type !== 'child0' && rec.type !== 'child1')) return false;
+      if (!syncDb || !syncAuthed) { showToast('Could not save — check sync'); return false; }
+      const on = !(rec.reminders !== false);
+      const updatedAt = Date.now();
+      try {
+        const ref = syncDb.ref('sparklebrush/devices/' + id);
+        // Write only the flag (+updatedAt): type/token preserved untouched.
+        if (ref.update) await ref.update({ reminders: on, updatedAt });
+        else await ref.set({ ...rec, reminders: on, updatedAt });
+      } catch (e) { showToast('Could not save — check sync'); return false; }
+      registeredDevices[id] = { ...rec, reminders: on, updatedAt };
+      renderKidDeviceList();
+      showToast((on ? '🔔 ' : '🔕 ') + kidDeviceLabel(rec.type) + ' reminders ' + (on ? 'on' : 'off'));
+      return true;
     }
     function listenReminderSettings() {
       if (!syncDb) return;
