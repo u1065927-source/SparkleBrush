@@ -321,7 +321,7 @@
       <div class="flex items-center gap-3">
         <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v16</span></h1>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v17</span></h1>
           <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
           <span id="syncStatus" class="inline-block mt-1 px-2 py-0.5 rounded-full pill-soft text-[11px] font-bold">📴 Local only</span>
         </div>
@@ -1213,7 +1213,7 @@
             listenDevices();
             if (('Notification' in window) && Notification.permission === 'granted') registerPushReminders(false);
             syncDb.ref('.info/connected').on('value', snap => {
-              syncConnected = !!snap.val();
+              syncConnected = !!snap.val(); window.__sbConnected=syncConnected; if(syncConnected){window.__sbDisconnectedSince=0;window.__sbCycled=false;}else if(!window.__sbDisconnectedSince){window.__sbDisconnectedSince=Date.now();}
               if (syncConnected) pushDirtyProfiles();
               updateSyncStatus();
             });
@@ -1233,7 +1233,7 @@
       }
     }
     window.addEventListener('online', () => { if (!syncAuthed) initSync(); else pushDirtyProfiles(); });
-    window.addEventListener('offline', () => { syncConnected = false; updateSyncStatus(); });
+    window.addEventListener('offline', () => { syncConnected = false; updateSyncStatus(); }); if(!window.__sbWatchdogInstalled){window.__sbWatchdogInstalled=true; const sbWatchdog=async()=>{ if(document.hidden) return; try{ const u=firebase.auth().currentUser; if(u) await u.getIdToken(true); }catch(e){} try{ if(syncDb) syncDb.goOnline(); }catch(e){} if(!syncConnected && !window.__sbDisconnectedSince) window.__sbDisconnectedSince=Date.now(); updateSyncStatus(); clearTimeout(window.__sbWatchdogTimer); window.__sbWatchdogTimer=setTimeout(()=>{ if(!syncConnected && !window.__sbCycled && Date.now()-(window.__sbDisconnectedSince||Date.now())>=8000){ window.__sbCycled=true; try{ if(syncDb) syncDb.goOffline(); }catch(e){} setTimeout(async()=>{ try{ const u=firebase.auth().currentUser; if(u) await u.getIdToken(true); }catch(e){} try{ if(syncDb) syncDb.goOnline(); }catch(e){} updateSyncStatus(); },600); } },8500); }; window.__sbWatchdog=sbWatchdog; document.addEventListener('visibilitychange',()=>{ if(!document.hidden) sbWatchdog(); }); window.addEventListener('pageshow',sbWatchdog); window.addEventListener('online',sbWatchdog); sbWatchdog(); }
 
     // --- Device identity ---
     function isChildDevice() { return deviceType === 'child0' || deviceType === 'child1'; }
