@@ -321,7 +321,7 @@
       <div class="flex items-center gap-3">
         <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v17</span></h1>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v18</span></h1>
           <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
           <span id="syncStatus" class="inline-block mt-1 px-2 py-0.5 rounded-full pill-soft text-[11px] font-bold">📴 Local only</span>
         </div>
@@ -558,6 +558,7 @@
       <div>
         <h3 class="font-bold text-center mb-2">⚔️ Head to head</h3>
         <div id="compareRows" class="space-y-1.5"></div>
+        <div id="compareInfo" class="text-xs font-semibold opacity-85 text-center pt-1"></div>
       </div>
       <p class="text-xs font-semibold opacity-70 text-center">⭐ shows who's ahead in each one. Ties mean you're both brilliant.</p>
     </section>
@@ -2099,6 +2100,54 @@
         : '';
     }
 
+    function showStatInfo(profileIndex, key) {
+      const prof = state.profiles[profileIndex];
+      const el = document.getElementById('statInfo' + profileIndex);
+      if (!prof || !el) return;
+      const streak = getStreakInfo(prof).streak;
+      const race = countWeek(prof, getWeekStart());
+      const trophies = getTrophyCount(profileIndex);
+      const msgs = {
+        streak: `🔥 ${streak} ${streak === 1 ? 'day' : 'days'} in a row brushing morning and night.`,
+        race: `🏆 ${race} ${race === 1 ? 'brush' : 'brushes'} this week — 14 is every morning and night.`,
+        trophies: `🏆 Weeks won: ${trophies} race ${trophies === 1 ? 'week' : 'weeks'} won so far.`,
+        coins: `🪙 Coins are earned by brushing, mouthwash and quizzes — spend them in the Shop.`,
+        sessions: `🪥 ${prof.sessions || 0} brushes altogether since starting SparkleBrush.`,
+        mouthwash: `🧪 ${mouthwashCount(prof)} mouthwash ${mouthwashCount(prof) === 1 ? 'swish' : 'swishes'} altogether.`,
+        avatars: `🎭 Characters unlocked in the Shop: ${(prof.unlocked || []).length} of ${SHOP_ITEMS.length}.`
+      };
+      el.textContent = msgs[key] || '';
+    }
+    function showCompareInfo(label) {
+      const el = document.getElementById('compareInfo');
+      if (!el) return;
+      const msgs = {
+        '🔥 Streak': '🔥 Days in a row brushing morning and night.',
+        '🏆 Race this week': '🏆 Brushes this week — 14 is every morning and night.',
+        '🪙 Coins': '🪙 Coins earned from brushing, mouthwash and quizzes.',
+        '🏅 Badges': '🏅 Badges earned — tap a badge above to see how to earn it.',
+        '🪥 Total brushes': '🪥 Brushes altogether since starting.',
+        '🧪 Mouthwash swishes': '🧪 Mouthwash swishes altogether.',
+        '🏆 Weekly trophies': '🏆 Weeks won in the Weekly Race.'
+      };
+      el.textContent = msgs[label] || '';
+    }
+
+    function progressBar(value, max, colour) {
+      const pct = max > 0 ? Math.max(0, Math.min(100, Math.round(value / max * 100))) : 0;
+      return `<div class="h-2 rounded-full bg-black/15 overflow-hidden mx-2" role="img" aria-label="${value} of ${max}"><div class="h-full rounded-full transition-all duration-500" style="width:${pct}%;background:${colour}"></div></div>`;
+    }
+    function showBadgeInfo(profileIndex, badgeId) {
+      const badge = BADGES.find(b => b.id === badgeId);
+      const prof = state.profiles[profileIndex];
+      const el = document.getElementById('badgeInfo' + profileIndex);
+      if (!badge || !prof || !el) return;
+      const earned = (prof.badges || []).includes(badge.id);
+      el.textContent = earned
+        ? `${badge.icon} ${badge.name} — you earned this! 🎉 (${badge.desc})`
+        : `${badge.icon} ${badge.name} — not yet. To earn it: ${badge.desc}.`;
+    }
+
     function renderProgress() {
       const todayKey = getDateKey();
       const dayLabels = ['Su','Mo','Tu','We','Th','Fr','Sa'];
@@ -2117,7 +2166,8 @@
 
       const cards = document.getElementById('progressCards');
       cards.innerHTML = '';
-      stats.forEach(st => {
+      stats.forEach((st, profileIndex) => {
+        const barColour = profileIndex === 0 ? '#ec4899' : '#0ea5e9';
         let weekCells = '';
         for (let i = 6; i >= 0; i--) {
           const d = new Date(); d.setDate(d.getDate() - i);
@@ -2130,7 +2180,7 @@
           </div>`;
         }
         const badgeIcons = BADGES.map(b =>
-          `<span class="${(st.prof.badges || []).includes(b.id) ? '' : 'opacity-25 grayscale'}" title="${b.name}">${b.icon}</span>`).join(' ');
+          `<button type="button" onclick="showBadgeInfo(${profileIndex}, '${b.id}')" class="px-0.5 ${(st.prof.badges || []).includes(b.id) ? '' : 'opacity-25 grayscale'}" title="${b.name}" aria-label="${b.name} badge">${b.icon}</button>`).join(' ');
         const card = document.createElement('div');
         card.className = 'rounded-3xl p-3 bg-black/5 border-2 border-transparent space-y-2 text-center';
         card.innerHTML = `
@@ -2138,26 +2188,32 @@
           <div class="font-bold text-lg leading-tight">${st.prof.name}</div>
           <div class="text-sm font-bold">Today: <span class="inline-flex items-center gap-1.5 align-middle">${sessionMark(st.today.am, '☀️', 'Morning')}${sessionMark(st.today.pm, '🌙', 'Night')}${st.mouthwashToday ? '<span class="leading-none" title="Mouthwash done" aria-label="Mouthwash done">🧪</span>' : ''}</span></div>
           <div class="grid grid-cols-7 gap-0.5">${weekCells}</div>
-          <div class="text-sm font-semibold space-y-0.5">
-            <div>🔥 ${st.streak} day streak</div>
-            <div>🏆 Race ${st.race}/14 ${st.trophies ? '• 🏆×' + st.trophies : ''}</div>
-            <div>🪙 ${st.coins} coins</div>
-            <div>🪥 ${st.sessions} brushes total</div>
-            <div>🧪 ${st.mouthwash} mouthwash swishes</div>
-            <div>🎭 ${(st.prof.unlocked || []).length}/${SHOP_ITEMS.length} avatars</div>
+          <div class="text-[10px] font-semibold opacity-60">☀️ morning 🌙 night • not done yet</div>
+          <div class="text-sm font-semibold space-y-1">
+            <button type="button" class="w-full" onclick="showStatInfo(${profileIndex}, 'streak')">🔥 ${st.streak} day streak</button>
+            <button type="button" class="w-full" onclick="showStatInfo(${profileIndex}, 'race')">🏆 Race ${st.race}/14${st.trophies ? ' • 🏆×' + st.trophies : ''}</button>
+            ${progressBar(st.race, 14, barColour)}
+            <button type="button" class="w-full" onclick="showStatInfo(${profileIndex}, 'coins')">🪙 ${st.coins} coins</button>
+            <button type="button" class="w-full" onclick="showStatInfo(${profileIndex}, 'sessions')">🪥 ${st.sessions} brushes total</button>
+            <button type="button" class="w-full" onclick="showStatInfo(${profileIndex}, 'mouthwash')">🧪 ${st.mouthwash} mouthwash swishes</button>
+            <button type="button" class="w-full" onclick="showStatInfo(${profileIndex}, 'avatars')">🎭 ${(st.prof.unlocked || []).length}/${SHOP_ITEMS.length} avatars</button>
+            ${progressBar((st.prof.unlocked || []).length, SHOP_ITEMS.length, barColour)}
+          <div id="statInfo${profileIndex}" class="text-xs font-semibold opacity-85"></div>
           </div>
           <div>
             <div class="text-xs font-bold opacity-80">Badges ${st.badges}/${BADGES.length}</div>
+            ${progressBar(st.badges, BADGES.length, barColour)}
             <div class="text-lg leading-snug">${badgeIcons}</div>
+            <div id="badgeInfo${profileIndex}" class="text-xs font-semibold opacity-85"></div>
           </div>`;
         cards.appendChild(card);
       });
 
       const categories = [
         ['🔥 Streak', stats[0].streak, stats[1].streak, v => v + 'd'],
-        ['🏆 Race this week', stats[0].race, stats[1].race, v => v + '/14'],
+        ['🏆 Race this week', stats[0].race, stats[1].race, v => v + '/14', 14],
         ['🪙 Coins', stats[0].coins, stats[1].coins, v => String(v)],
-        ['🏅 Badges', stats[0].badges, stats[1].badges, v => v + '/' + BADGES.length],
+        ['🏅 Badges', stats[0].badges, stats[1].badges, v => v + '/' + BADGES.length, BADGES.length],
         ['🪥 Total brushes', stats[0].sessions, stats[1].sessions, v => String(v)],
         ['🧪 Mouthwash swishes', stats[0].mouthwash, stats[1].mouthwash, v => String(v)],
         ['🏆 Weekly trophies', stats[0].trophies, stats[1].trophies, v => '×' + v]
@@ -2168,13 +2224,15 @@
       header.className = 'grid grid-cols-3 gap-2 text-center text-sm font-bold';
       header.innerHTML = `<div>${stats[0].prof.avatar} ${stats[0].prof.name}</div><div class="opacity-60">vs</div><div>${stats[1].prof.avatar} ${stats[1].prof.name}</div>`;
       rows.appendChild(header);
-      categories.forEach(([label, a, b, fmt]) => {
+      categories.forEach(([label, a, b, fmt, denom]) => {
         const row = document.createElement('div');
-        row.className = 'grid grid-cols-3 gap-2 items-center text-center rounded-2xl bg-black/5 py-1.5 px-2';
+        row.className = 'grid grid-cols-3 gap-2 items-center text-center rounded-2xl bg-black/5 py-1.5 px-2 cursor-pointer';
+        row.setAttribute('onclick', `showCompareInfo('${label}')`);
+        const scale = denom || Math.max(a, b);
         row.innerHTML = `
-          <div class="font-bold ${a > b ? 'text-emerald-600' : ''}">${fmt(a)} ${a > b ? '⭐' : ''}</div>
+          <div class="font-bold ${a > b ? 'text-emerald-600' : ''}">${fmt(a)} ${a > b ? '⭐' : ''}${progressBar(a, scale, '#ec4899')}</div>
           <div class="text-xs sm:text-sm font-semibold opacity-85">${label}</div>
-          <div class="font-bold ${b > a ? 'text-emerald-600' : ''}">${b > a ? '⭐ ' : ''}${fmt(b)}</div>`;
+          <div class="font-bold ${b > a ? 'text-emerald-600' : ''}">${b > a ? '⭐ ' : ''}${fmt(b)}${progressBar(b, scale, '#0ea5e9')}</div>`;
         rows.appendChild(row);
       });
     }
