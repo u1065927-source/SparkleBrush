@@ -321,7 +321,7 @@
       <div class="flex items-center gap-3">
         <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v18</span></h1>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v19</span></h1>
           <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
           <span id="syncStatus" class="inline-block mt-1 px-2 py-0.5 rounded-full pill-soft text-[11px] font-bold">📴 Local only</span>
         </div>
@@ -635,6 +635,13 @@
         <button id="coinMinusBtn" class="px-3 py-1.5 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-sm transition">−10</button>
         <button id="coinPlusBtn" class="px-3 py-1.5 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-sm transition">+10</button>
       </div>
+      <div class="flex items-center justify-center gap-2 flex-wrap">
+        <label class="text-xs sm:text-sm font-bold opacity-85" for="customCoinAmount">Custom:</label>
+        <input id="customCoinAmount" type="number" inputmode="numeric" min="1" max="9999" step="1" placeholder="Amount" aria-label="Custom coin amount" class="w-24 rounded-xl px-2 py-1.5 bg-black/10 font-bold text-center" />
+        <button id="coinGiveBtn" class="px-3 py-1.5 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-sm transition">➕ Give</button>
+        <button id="coinTakeBtn" class="px-3 py-1.5 rounded-2xl bg-black/10 hover:bg-black/20 font-bold text-sm transition">➖ Take</button>
+      </div>
+      <p id="customCoinFeedback" aria-live="polite" class="text-xs sm:text-sm font-bold text-center"></p>
       <hr class="border-black/10 my-2" />
       <hr class="border-black/10 my-2" />
       <div class="text-sm font-bold opacity-85">🧪 Mouthwash</div>
@@ -2055,6 +2062,40 @@
       saveState();
       renderAll();
     }
+    // Give/take a custom number of coins (grown-ups only).
+    // direction: +1 give, -1 take. Whole numbers 1-9999 only;
+    // taking more than the balance floors at 0. totalCoins follows
+    // the same rule as the ±10 buttons: giving adds to it, taking doesn't.
+    function customCoins(direction) {
+      if (!isParentDevice()) return;
+      const input = document.getElementById('customCoinAmount');
+      const feedback = document.getElementById('customCoinFeedback');
+      const raw = String(input && input.value != null ? input.value : '').trim();
+      const amount = /^\d+$/.test(raw) ? parseInt(raw, 10) : NaN;
+      if (!Number.isInteger(amount) || amount < 1 || amount > 9999) {
+        const msg = '⚠️ Enter a whole number of coins between 1 and 9999.';
+        if (feedback) feedback.textContent = msg;
+        showToast(msg);
+        return;
+      }
+      const prof = state.profiles[adminIndex];
+      const before = prof.coins || 0;
+      adjustCoins(adminIndex, direction * amount);
+      const after = prof.coins || 0;
+      let msg;
+      if (direction > 0) {
+        msg = `✅ Gave ${amount} coins to ${prof.name} — now 🪙 ${after}.`;
+      } else if (before === 0) {
+        msg = `✅ ${prof.name} had no coins to take — still 🪙 0.`;
+      } else if (amount > before) {
+        msg = `✅ Took all ${before} coins from ${prof.name} (asked for ${amount}) — now 🪙 0.`;
+      } else {
+        msg = `✅ Took ${amount} coins from ${prof.name} — now 🪙 ${after}.`;
+      }
+      if (feedback) feedback.textContent = msg;
+      showToast(msg);
+      if (input) input.value = '';
+    }
     function renderAdmin() {
       state.profiles.forEach((prof, idx) => {
         const btn = document.getElementById(`adminChild${idx}`);
@@ -2456,6 +2497,8 @@
     document.getElementById('fill7Btn').addEventListener('click', () => fillLastDays(adminIndex, 7));
     document.getElementById('coinMinusBtn').addEventListener('click', () => adjustCoins(adminIndex, -10));
     document.getElementById('coinPlusBtn').addEventListener('click', () => adjustCoins(adminIndex, 10));
+    document.getElementById('coinGiveBtn').addEventListener('click', () => customCoins(1));
+    document.getElementById('coinTakeBtn').addEventListener('click', () => customCoins(-1));
     document.getElementById('backupBtn').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
