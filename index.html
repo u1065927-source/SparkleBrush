@@ -321,7 +321,7 @@
       <div class="flex items-center gap-3">
         <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v19</span></h1>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v20</span></h1>
           <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
           <span id="syncStatus" class="inline-block mt-1 px-2 py-0.5 rounded-full pill-soft text-[11px] font-bold">📴 Local only</span>
         </div>
@@ -619,7 +619,7 @@
       </div>
       <hr class="border-black/10 my-2" />
       <div class="text-sm font-bold opacity-85">🛠️ Fix streaks &amp; coins</div>
-      <p class="text-xs font-semibold opacity-75">Lost a streak while rebuilding, or a brush didn't get logged? Pick a child, then tap ☀️ / 🌙 on any day in the last 14 to switch it on or off. Streak, race and trophies update straight away. Streak fixes don't change coins.</p>
+      <p class="text-xs font-semibold opacity-75">Lost a streak while rebuilding, or a brush didn't get logged? Pick a child, then tap ☀️ / 🌙 / 🧪 on any day in the last 14 to switch it on or off. Streak, race, trophies and mouthwash totals update straight away. Streak and mouthwash fixes don't change coins.</p>
       <div class="flex justify-center gap-2">
         <button id="adminChild0" class="px-4 py-2 rounded-2xl font-bold text-sm transition"></button>
         <button id="adminChild1" class="px-4 py-2 rounded-2xl font-bold text-sm transition"></button>
@@ -1640,7 +1640,7 @@
         const btn = document.getElementById(`mouthwashToggle${idx}`);
         if (!btn) return;
         const on = prof.mouthwashEnabled !== false;
-        btn.textContent = `${prof.avatar} ${prof.name}: ${on ? 'ON ✓' : 'OFF'}`;
+        btn.textContent = `${profileIdentityIcon(idx)} ${prof.name}: ${on ? 'ON ✓' : 'OFF'}`;
         btn.className = `px-4 py-2 rounded-2xl font-bold text-sm transition ${on ? 'btn-accent' : 'bg-black/10'}`;
       });
     }
@@ -2032,6 +2032,11 @@
 
     // --- Grown-up streak/coin editor ---
     let adminIndex = 0;
+    // Fixed identity icon per child for Grown-ups buttons: the shop
+    // avatar can be the same as their sibling's, which is confusing here.
+    function profileIdentityIcon(profileIndex) {
+      return profileIndex === 1 ? '🚀' : '🦄';
+    }
     function toggleLogDay(profileIndex, dateKey, session) {
       const prof = state.profiles[profileIndex];
       if (!prof.dailyLog) prof.dailyLog = {};
@@ -2040,6 +2045,19 @@
       checkBadges(prof);
       saveState();
       renderAll();
+    }
+    // Grown-ups only: switch a day's mouthwash on/off, like ☀️/🌙.
+    // Coins are never changed by mouthwash fixes.
+    function toggleMouthwashDay(profileIndex, dateKey) {
+      if (!isParentDevice()) return false;
+      const prof = state.profiles[profileIndex];
+      if (!prof.mouthwashLog) prof.mouthwashLog = {};
+      if (prof.mouthwashLog[dateKey]) delete prof.mouthwashLog[dateKey];
+      else prof.mouthwashLog[dateKey] = true;
+      checkBadges(prof);
+      saveState();
+      renderAll();
+      return true;
     }
     function fillLastDays(profileIndex, days) {
       const prof = state.profiles[profileIndex];
@@ -2054,7 +2072,11 @@
       renderAll();
       showToast(`🛠️ ${prof.name}: last ${days} days filled — streak ${getStreakInfo(prof).streak}d`);
     }
-    function adjustCoins(profileIndex, delta) {
+    function adjustCoins(profileIndex, delta, keepFeedback) {
+      if (!keepFeedback) {
+        const fb = document.getElementById('customCoinFeedback');
+        if (fb) fb.textContent = '';
+      }
       const prof = state.profiles[profileIndex];
       prof.coins = Math.max(0, (prof.coins || 0) + delta);
       if (delta > 0) prof.totalCoins = (prof.totalCoins || 0) + delta;
@@ -2080,7 +2102,7 @@
       }
       const prof = state.profiles[adminIndex];
       const before = prof.coins || 0;
-      adjustCoins(adminIndex, direction * amount);
+      adjustCoins(adminIndex, direction * amount, true);
       const after = prof.coins || 0;
       let msg;
       if (direction > 0) {
@@ -2099,7 +2121,7 @@
     function renderAdmin() {
       state.profiles.forEach((prof, idx) => {
         const btn = document.getElementById(`adminChild${idx}`);
-        btn.textContent = `${prof.avatar} ${prof.name}`;
+        btn.textContent = `${profileIdentityIcon(idx)} ${prof.name}`;
         btn.className = `px-4 py-2 rounded-2xl font-bold text-sm transition ${idx === adminIndex ? 'btn-accent' : 'bg-black/10'}`;
       });
       const prof = state.profiles[adminIndex];
@@ -2114,16 +2136,20 @@
         const d = new Date(); d.setDate(d.getDate() - i);
         const key = getDateKey(d);
         const entry = (prof.dailyLog || {})[key] || {};
+        const mwDone = !!((prof.mouthwashLog || {})[key]);
         const cell = document.createElement('div');
         cell.className = `rounded-xl p-1 text-center ${i === 0 ? 'bg-black/15' : 'bg-black/5'}`;
         cell.innerHTML = `
           <div class="text-[10px] font-bold opacity-80">${i === 0 ? 'Today' : dayLabels[d.getDay()] + ' ' + d.getDate()}</div>
           <div class="flex justify-center gap-0.5 mt-0.5">
-            <button data-session="am" title="Morning ${key}" class="w-7 h-7 rounded-lg text-sm ${entry.am ? 'bg-emerald-500' : 'bg-black/10 opacity-40'}">☀️</button>
-            <button data-session="pm" title="Night ${key}" class="w-7 h-7 rounded-lg text-sm ${entry.pm ? 'bg-emerald-500' : 'bg-black/10 opacity-40'}">🌙</button>
-          </div>`;
+            <button data-session="am" title="Morning ${key}" aria-pressed="${!!entry.am}" class="flex-1 min-w-0 h-7 rounded-lg text-sm ${entry.am ? 'bg-emerald-500' : 'bg-black/10 opacity-40'}">☀️</button>
+            <button data-session="pm" title="Night ${key}" aria-pressed="${!!entry.pm}" class="flex-1 min-w-0 h-7 rounded-lg text-sm ${entry.pm ? 'bg-emerald-500' : 'bg-black/10 opacity-40'}">🌙</button>
+          </div>
+          <button data-session="mouthwash" title="Mouthwash ${key}" aria-pressed="${mwDone}" class="w-full h-6 mt-0.5 rounded-lg text-xs ${mwDone ? 'bg-emerald-500' : 'bg-black/10 opacity-40'}">🧪</button>`;
         cell.querySelectorAll('button').forEach(b =>
-          b.addEventListener('click', () => toggleLogDay(adminIndex, key, b.dataset.session)));
+          b.addEventListener('click', () => b.dataset.session === 'mouthwash'
+            ? toggleMouthwashDay(adminIndex, key)
+            : toggleLogDay(adminIndex, key, b.dataset.session)));
         grid.appendChild(cell);
       }
     }
@@ -2491,8 +2517,8 @@
       renderAll();
     });
 
-    document.getElementById('adminChild0').addEventListener('click', () => { adminIndex = 0; renderAll(); });
-    document.getElementById('adminChild1').addEventListener('click', () => { adminIndex = 1; renderAll(); });
+    document.getElementById('adminChild0').addEventListener('click', () => { adminIndex = 0; document.getElementById('customCoinFeedback').textContent = ''; renderAll(); });
+    document.getElementById('adminChild1').addEventListener('click', () => { adminIndex = 1; document.getElementById('customCoinFeedback').textContent = ''; renderAll(); });
     document.getElementById('fill3Btn').addEventListener('click', () => fillLastDays(adminIndex, 3));
     document.getElementById('fill7Btn').addEventListener('click', () => fillLastDays(adminIndex, 7));
     document.getElementById('coinMinusBtn').addEventListener('click', () => adjustCoins(adminIndex, -10));

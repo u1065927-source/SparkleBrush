@@ -1,5 +1,5 @@
-// SparkleBrush service worker — Build v19
-const CACHE = 'sparklebrush-v19';
+// SparkleBrush service worker — Build v20
+const CACHE = 'sparklebrush-v20';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const NEVER_CACHE = ['firebasedatabase.app', 'identitytoolkit.googleapis.com', 'securetoken.googleapis.com'];
 
