@@ -321,7 +321,7 @@
       <div class="flex items-center gap-3">
         <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v22</span></h1>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v23</span></h1>
           <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
           <span id="syncStatus" class="inline-block mt-1 px-2 py-0.5 rounded-full pill-soft text-[11px] font-bold">📴 Local only</span>
         </div>
@@ -2817,6 +2817,10 @@
 
     // --- Push reminders (only if not brushed; sending is done by the push Worker) ---
     const VAPID_KEY = 'BF4gBsvJdciTa07NDsyebOcbqGjaFG04q7Bocowrb3uEcC1aZzO60xxN-aS8XHyj-7ppxOjsv09M91k_2OcxRrQ';
+    // Fresh-token marker: deleteToken once per build (KidChat v104 pattern)
+    // so a stale FCM token cannot silently swallow reminders.
+    const PUSH_BUILD_KEY = 'sparklebrush_push_build';
+    const PUSH_BUILD = 'v23';
     let reminderSettings = { amTime: '07:30', pmTime: '19:30' };
     function refreshReminderToggle() {
       const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
@@ -2894,8 +2898,18 @@
         if (perm === 'default' && fromTap) perm = await Notification.requestPermission();
         if (perm !== 'granted') { refreshReminderToggle(); return false; }
         const reg = window.__sbSwReg ? await window.__sbSwReg : await navigator.serviceWorker.ready;
-        const token = await firebase.messaging().getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+        const messaging = firebase.messaging();
+        // Once per build, force a fresh token before getToken. Permission
+        // is already granted here (never prompt on open), and the
+        // reminders on/off flag is preserved by saveDeviceRecord below.
+        try {
+          if (localStorage.getItem(PUSH_BUILD_KEY) !== PUSH_BUILD && messaging.deleteToken) {
+            await messaging.deleteToken();
+          }
+        } catch (e) {}
+        const token = await messaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
         if (!token) { if (fromTap) showToast('🔕 Could not register for reminders — try again'); return false; }
+        try { localStorage.setItem(PUSH_BUILD_KEY, PUSH_BUILD); } catch (e) {}
         window.__sbPushToken = token;
         // Silent refresh must not re-assert true over a parent-set false.
         await saveDeviceRecord(preserveRemote !== undefined ? preserveRemote : !fromTap);
