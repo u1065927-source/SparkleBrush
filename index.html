@@ -321,7 +321,7 @@
       <div class="flex items-center gap-3">
         <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v20</span></h1>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v21</span></h1>
           <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
           <span id="syncStatus" class="inline-block mt-1 px-2 py-0.5 rounded-full pill-soft text-[11px] font-bold">📴 Local only</span>
         </div>
@@ -393,14 +393,15 @@
         </div>
         <div class="grid grid-cols-3 gap-2 w-full sm:w-auto text-center text-sm sm:text-base font-bold">
           <span class="pill-soft rounded-full px-2 py-1 whitespace-nowrap">🔥 <span id="streakCount">0</span>d</span>
-          <span class="pill-soft rounded-full px-2 py-1 whitespace-nowrap" title="Brushes in the last 7 days">🗓️ <span id="weekTotal">0/14</span></span>
+          <span class="pill-soft rounded-full px-2 py-1 whitespace-nowrap" title="Brushes this week (Monday to Sunday)">🗓️ <span id="weekTotal">0/14</span></span>
           <span class="pill-soft rounded-full px-2 py-1 whitespace-nowrap">🪙 <span id="coinCount">0</span></span>
         </div>
       </div>
 
       <p id="streakNudge" class="text-xs sm:text-sm font-semibold opacity-90"></p>
 
-      <!-- 7-Day AM/PM Streak Grid -->
+      <!-- This week (Mon-Sun) AM/PM grid -->
+      <div class="text-[11px] sm:text-xs font-bold opacity-70 text-center">This week (Mon–Sun)</div>
       <div id="weekStrip" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
     </section>
 
@@ -619,7 +620,7 @@
       </div>
       <hr class="border-black/10 my-2" />
       <div class="text-sm font-bold opacity-85">🛠️ Fix streaks &amp; coins</div>
-      <p class="text-xs font-semibold opacity-75">Lost a streak while rebuilding, or a brush didn't get logged? Pick a child, then tap ☀️ / 🌙 / 🧪 on any day in the last 14 to switch it on or off. Streak, race, trophies and mouthwash totals update straight away. Streak and mouthwash fixes don't change coins.</p>
+      <p class="text-xs font-semibold opacity-75">Lost a streak while rebuilding, or a brush didn't get logged? Pick a child, then tap ☀️ / 🌙 / 🧪 on any day in the last two weeks (Monday to Sunday) to switch it on or off. Days still to come are greyed out. Streak, race, trophies and mouthwash totals update straight away. Streak and mouthwash fixes don't change coins.</p>
       <div class="flex justify-center gap-2">
         <button id="adminChild0" class="px-4 py-2 rounded-2xl font-bold text-sm transition"></button>
         <button id="adminChild1" class="px-4 py-2 rounded-2xl font-bold text-sm transition"></button>
@@ -1945,6 +1946,16 @@
       d.setDate(d.getDate() - ((day + 6) % 7)); // back to Monday
       return d;
     }
+    // Calendar week dates, Monday first (Sunday is the last day).
+    function getWeekDates(dateObj = new Date()) {
+      const start = getWeekStart(dateObj);
+      return Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(start); d.setDate(d.getDate() + i); return d;
+      });
+    }
+    function isFutureDay(dateObj) {
+      return getDateKey(dateObj) > getDateKey();
+    }
     function countWeek(profile, weekStart) {
       let n = 0;
       for (let i = 0; i < 7; i++) {
@@ -2132,21 +2143,26 @@
       const grid = document.getElementById('adminGrid');
       grid.innerHTML = '';
       const dayLabels = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-      for (let i = 13; i >= 0; i--) {
-        const d = new Date(); d.setDate(d.getDate() - i);
+      const thisWeekStart = getWeekStart();
+      const lastWeekStart = new Date(thisWeekStart); lastWeekStart.setDate(lastWeekStart.getDate() - 7);
+      const editorDates = [...getWeekDates(lastWeekStart), ...getWeekDates(thisWeekStart)];
+      const todayKey = getDateKey();
+      for (const d of editorDates) {
         const key = getDateKey(d);
+        const isToday = key === todayKey;
+        const isFuture = key > todayKey;
         const entry = (prof.dailyLog || {})[key] || {};
         const mwDone = !!((prof.mouthwashLog || {})[key]);
         const cell = document.createElement('div');
-        cell.className = `rounded-xl p-1 text-center ${i === 0 ? 'bg-black/15' : 'bg-black/5'}`;
+        cell.className = `rounded-xl p-1 text-center ${isToday ? 'bg-black/15 ring-2 ring-current/40' : 'bg-black/5'} ${isFuture ? 'opacity-40' : ''}`;
         cell.innerHTML = `
-          <div class="text-[10px] font-bold opacity-80">${i === 0 ? 'Today' : dayLabels[d.getDay()] + ' ' + d.getDate()}</div>
+          <div class="text-[10px] font-bold opacity-80">${isToday ? 'Today' : dayLabels[d.getDay()] + ' ' + d.getDate()}</div>
           <div class="flex justify-center gap-0.5 mt-0.5">
-            <button data-session="am" title="Morning ${key}" aria-pressed="${!!entry.am}" class="flex-1 min-w-0 h-7 rounded-lg text-sm ${entry.am ? 'bg-emerald-500' : 'bg-black/10 opacity-40'}">☀️</button>
-            <button data-session="pm" title="Night ${key}" aria-pressed="${!!entry.pm}" class="flex-1 min-w-0 h-7 rounded-lg text-sm ${entry.pm ? 'bg-emerald-500' : 'bg-black/10 opacity-40'}">🌙</button>
+            <button data-session="am" title="Morning ${key}${isFuture ? ' (still to come)' : ''}" aria-pressed="${!!entry.am}" ${isFuture ? 'disabled' : ''} class="flex-1 min-w-0 h-7 rounded-lg text-sm ${entry.am ? 'bg-emerald-500' : 'bg-black/10 opacity-40'} ${isFuture ? 'cursor-not-allowed' : '' }">☀️</button>
+            <button data-session="pm" title="Night ${key}${isFuture ? ' (still to come)' : ''}" aria-pressed="${!!entry.pm}" ${isFuture ? 'disabled' : ''} class="flex-1 min-w-0 h-7 rounded-lg text-sm ${entry.pm ? 'bg-emerald-500' : 'bg-black/10 opacity-40'} ${isFuture ? 'cursor-not-allowed' : '' }">🌙</button>
           </div>
-          <button data-session="mouthwash" title="Mouthwash ${key}" aria-pressed="${mwDone}" class="w-full h-6 mt-0.5 rounded-lg text-xs ${mwDone ? 'bg-emerald-500' : 'bg-black/10 opacity-40'}">🧪</button>`;
-        cell.querySelectorAll('button').forEach(b =>
+          <button data-session="mouthwash" title="Mouthwash ${key}${isFuture ? ' (still to come)' : ''}" aria-pressed="${mwDone}" ${isFuture ? 'disabled' : ''} class="w-full h-6 mt-0.5 rounded-lg text-xs ${mwDone ? 'bg-emerald-500' : 'bg-black/10 opacity-40'} ${isFuture ? 'cursor-not-allowed' : '' }">🧪</button>`;
+        if (!isFuture) cell.querySelectorAll('button').forEach(b =>
           b.addEventListener('click', () => b.dataset.session === 'mouthwash'
             ? toggleMouthwashDay(adminIndex, key)
             : toggleLogDay(adminIndex, key, b.dataset.session)));
@@ -2156,7 +2172,9 @@
 
     // Decluttered day marks (v14): earned sessions are bright icons, unearned ones are
     // tiny faint dots, and mouthwash only shows as a small corner badge when done.
-    function sessionMark(done, icon, label, iconClass, dotClass) {
+    function sessionMark(done, icon, label, iconClass, dotClass, upcoming) {
+      if (upcoming && !done)
+        return `<span class="inline-block ${dotClass || 'w-1.5 h-1.5'} rounded-full bg-current opacity-10" title="${label} still to come" aria-label="${label} still to come"></span>`;
       return done
         ? `<span class="${iconClass || 'text-base sm:text-lg'} leading-none" title="${label} done" aria-label="${label} done">${icon}</span>`
         : `<span class="inline-block ${dotClass || 'w-1.5 h-1.5'} rounded-full bg-current opacity-20" title="${label} not done" aria-label="${label} not done"></span>`;
@@ -2236,14 +2254,15 @@
       stats.forEach((st, profileIndex) => {
         const barColour = profileIndex === 0 ? '#ec4899' : '#0ea5e9';
         let weekCells = '';
-        for (let i = 6; i >= 0; i--) {
-          const d = new Date(); d.setDate(d.getDate() - i);
-          const e = (st.prof.dailyLog || {})[getDateKey(d)] || {};
-          const mw = !!((st.prof.mouthwashLog || {})[getDateKey(d)]);
-          weekCells += `<div class="relative text-center py-0.5 ${i === 0 ? 'rounded-lg bg-black/15' : ''}">
+        for (const d of getWeekDates()) {
+          const key = getDateKey(d);
+          const e = (st.prof.dailyLog || {})[key] || {};
+          const mw = !!((st.prof.mouthwashLog || {})[key]);
+          const future = isFutureDay(d);
+          weekCells += `<div class="relative text-center py-0.5 ${key === todayKey ? 'rounded-lg bg-black/15 ring-1 ring-current/40' : ''} ${future ? 'opacity-45' : ''}">
             ${mouthwashBadge(mw, 'absolute top-0 right-0 text-[8px] leading-none')}
             <div class="text-[9px] font-bold opacity-75">${dayLabels[d.getDay()]}</div>
-            <div class="flex items-center justify-center gap-1 h-4">${sessionMark(e.am, '☀️', 'Morning', 'text-[13px]', 'w-1 h-1')}${sessionMark(e.pm, '🌙', 'Night', 'text-[13px]', 'w-1 h-1')}</div>
+            <div class="flex items-center justify-center gap-1 h-4">${sessionMark(e.am, '☀️', 'Morning', 'text-[13px]', 'w-1 h-1', future)}${sessionMark(e.pm, '🌙', 'Night', 'text-[13px]', 'w-1 h-1', future)}</div>
           </div>`;
         }
         const badgeIcons = BADGES.map(b =>
@@ -2255,7 +2274,7 @@
           <div class="font-bold text-lg leading-tight">${st.prof.name}</div>
           <div class="text-sm font-bold">Today: <span class="inline-flex items-center gap-1.5 align-middle">${sessionMark(st.today.am, '☀️', 'Morning')}${sessionMark(st.today.pm, '🌙', 'Night')}${st.mouthwashToday ? '<span class="leading-none" title="Mouthwash done" aria-label="Mouthwash done">🧪</span>' : ''}</span></div>
           <div class="grid grid-cols-7 gap-0.5">${weekCells}</div>
-          <div class="text-[10px] font-semibold opacity-60">☀️ morning 🌙 night • not done yet</div>
+          <div class="text-[10px] font-semibold opacity-60">This week (Mon–Sun) • ☀️ morning 🌙 night • not done yet</div>
           <div class="text-sm font-semibold space-y-1">
             <button type="button" class="w-full" onclick="showStatInfo(${profileIndex}, 'streak')">🔥 ${st.streak} day streak</button>
             <button type="button" class="w-full" onclick="showStatInfo(${profileIndex}, 'race')">🏆 Race ${st.race}/14${st.trophies ? ' • 🏆×' + st.trophies : ''}</button>
@@ -2308,10 +2327,11 @@
       const strip = document.getElementById('weekStrip');
       strip.innerHTML = '';
       const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
+      const todayKey = getDateKey();
+      for (const d of getWeekDates()) {
         const key = getDateKey(d);
+        const isToday = key === todayKey;
+        const future = isFutureDay(d);
         const entry = (profile.dailyLog && profile.dailyLog[key]) || {};
         const mw = !!((profile.mouthwashLog || {})[key]);
         const both = entry.am && entry.pm;
@@ -2320,16 +2340,16 @@
         cell.className = `relative rounded-2xl px-1 py-2 sm:p-2 text-center border-2 transition ${
           both
             ? 'border-emerald-400 bg-emerald-500/20'
-            : i === 0
+            : isToday
             ? 'border-current/60 bg-black/10'
             : 'border-transparent bg-black/5'
-        }`;
+        } ${future ? 'opacity-45' : ''}`;
         cell.innerHTML = `
           ${mouthwashBadge(mw, 'absolute -top-1.5 -right-1 text-[11px] leading-none')}
           <div class="text-[11px] sm:text-xs font-bold opacity-80">${dayLabels[d.getDay()]}</div>
           <div class="flex items-center justify-center gap-1.5 sm:gap-2 h-6 mt-0.5">
-            ${sessionMark(entry.am, '☀️', 'Morning')}
-            ${sessionMark(entry.pm, '🌙', 'Night')}
+            ${sessionMark(entry.am, '☀️', 'Morning', undefined, undefined, future)}
+            ${sessionMark(entry.pm, '🌙', 'Night', undefined, undefined, future)}
           </div>
         `;
         strip.appendChild(cell);
@@ -2440,13 +2460,7 @@
 
       const streakInfo = getStreakInfo(p);
       document.getElementById('streakCount').textContent = streakInfo.streak;
-      let weekCount = 0;
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(); d.setDate(d.getDate() - i);
-        const e = (p.dailyLog || {})[getDateKey(d)] || {};
-        if (e.am) weekCount++;
-        if (e.pm) weekCount++;
-      }
+      const weekCount = countWeek(p, getWeekStart());
       document.getElementById('weekTotal').textContent = `${weekCount}/14`;
       if (togetherMode) {
         document.getElementById('profileBtn0').classList.add('active');
