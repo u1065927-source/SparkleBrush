@@ -321,7 +321,7 @@
       <div class="flex items-center gap-3">
         <span class="text-3xl sm:text-4xl animate-floaty">🪥</span>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v21</span></h1>
+          <h1 class="text-xl sm:text-2xl font-bold leading-tight">SparkleBrush <span class="text-xs align-middle px-2 py-0.5 rounded-full pill-soft">Build v22</span></h1>
           <p id="greetingBanner" class="text-xs sm:text-sm font-semibold opacity-85">Rise &amp; Shine, Lilah! ☀️</p>
           <span id="syncStatus" class="inline-block mt-1 px-2 py-0.5 rounded-full pill-soft text-[11px] font-bold">📴 Local only</span>
         </div>
@@ -597,6 +597,7 @@
         <h2 class="text-xl font-bold">🏅 Sticker &amp; Badge Vault</h2>
         <span id="badgeSummary" class="text-xs sm:text-sm font-bold pill-soft px-3 py-1 rounded-full">0 / 6</span>
       </div>
+      <p class="text-sm font-bold opacity-80">🪙 Every badge pays +50 coins when you earn it!</p>
       <div id="badgesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
     </section>
 
@@ -716,6 +717,7 @@
       { id: 'mouthwash_30', icon: '🌊', name: 'Swish Champion', desc: 'Finish 30 mouthwash swishes' },
       { id: 'brainy_brusher', icon: '🧠', name: 'Brainy Brusher', desc: 'Score 3/3 on the Daily Tooth Quiz' }
     ];
+    const BADGE_COIN_REWARD = 50;
 
     const SHOP_ITEMS = [
       { id: 'unicorn', icon: '🦄', name: 'Sparkle Unicorn', price: 0 },
@@ -823,6 +825,7 @@
             mouthwashEnabled: true,
             whatsNewSeen: '',
             badges: [],
+            badgeCoinsPaid: [],
             unlocked: ['unicorn', 'rocket']
           },
           {
@@ -838,6 +841,7 @@
             mouthwashEnabled: true,
             whatsNewSeen: '',
             badges: [],
+            badgeCoinsPaid: [],
             unlocked: ['unicorn', 'rocket']
           }
         ]
@@ -985,6 +989,7 @@
         if (score !== null) quizLog[date] = { score };
       });
       const badgesIn = toArray(p.badges);
+      const badgeCoinsPaidIn = toArray(p.badgeCoinsPaid);
       const unlockedIn = toArray(p.unlocked);
       const out = {
         name: typeof p.name === 'string' && p.name ? p.name : base.name,
@@ -999,6 +1004,7 @@
         mouthwashEnabled: p.mouthwashEnabled === false ? false : true,
         whatsNewSeen: typeof p.whatsNewSeen === 'string' ? p.whatsNewSeen : '',
         badges: [...new Set(badgesIn)],
+        badgeCoinsPaid: [...new Set(badgeCoinsPaidIn.filter(id => typeof id === 'string'))],
         unlocked: unlockedIn.length ? [...new Set(unlockedIn)] : [...base.unlocked]
       };
       if (Number.isFinite(p._updatedAt)) out._updatedAt = p._updatedAt;
@@ -1068,6 +1074,7 @@
         mouthwashEnabled: identity.mouthwashEnabled,
         whatsNewSeen,
         badges: [...new Set([...pa.badges, ...pb.badges])],
+        badgeCoinsPaid: [...new Set([...pa.badgeCoinsPaid, ...pb.badgeCoinsPaid])],
         unlocked: [...new Set([...pa.unlocked, ...pb.unlocked])],
         _updatedAt: Math.max(pa._updatedAt || 0, pb._updatedAt || 0) || undefined,
         _deviceId: newer._deviceId
@@ -1152,6 +1159,19 @@
       renderAll();
     }
 
+    // Pay any earned-but-unpaid badge coins for one profile (back-pay
+    // after sync/restore/load). badgeCoinsPaid syncs + merges by union,
+    // and coin counters merge by max, so this cannot double-pay.
+    function settleBadgeCoinsFor(idx) {
+      const r = checkBadges(state.profiles[idx], { celebrate: false });
+      if (r.coinsPaid > 0) {
+        saveState();
+        renderAll();
+        showToast(badgeRewardMessage(state.profiles[idx], r));
+      }
+      return r;
+    }
+
     // First callback per profile merges local + cloud (or seeds an empty
     // cloud). Later callbacks: newer remote wins, unless we have unsynced
     // local changes, in which case merge and push the merged result.
@@ -1170,6 +1190,7 @@
         const merged = mergeProfiles(local, remote);
         const remoteKey = contentKey(remote, idx);
         applyRemoteProfile(idx, merged, remoteKey);
+        settleBadgeCoinsFor(idx);
         if (syncMeta.dirty[idx]) scheduleSyncPush();
         updateSyncStatus();
         return 'first-merge';
@@ -1185,18 +1206,21 @@
         syncMeta.snapshots[idx] = remoteKey;
         syncMeta.dirty[idx] = false;
         persistSyncMeta();
+        settleBadgeCoinsFor(idx);
         updateSyncStatus();
         return 'echo';
       }
       if (syncMeta.dirty[idx]) {
         const merged = mergeProfiles(local, remote);
         applyRemoteProfile(idx, merged, remoteKey);
+        settleBadgeCoinsFor(idx);
         if (syncMeta.dirty[idx]) scheduleSyncPush();
         updateSyncStatus();
         return 'merged-dirty';
       }
       if ((remote._updatedAt || 0) >= (local._updatedAt || 0)) {
         applyRemoteProfile(idx, remote, remoteKey);
+        settleBadgeCoinsFor(idx);
         updateSyncStatus();
         return 'applied';
       }
@@ -1483,8 +1507,9 @@
         }
         p.coins += earned;
         p.totalCoins = (p.totalCoins || 0) + earned;
-        checkBadges(p);
+        const badgeReward = checkBadges(p, { celebrate: false });
         results.push(`${p.name} earned +${earned} coins${bonus}`);
+        if (badgeReward.coinsPaid > 0) results.push(badgeRewardMessage(p, badgeReward));
       });
 
       saveState();
@@ -1495,29 +1520,79 @@
       maybeShowWhatsNew(togetherMode ? [0, 1] : [state.activeIndex], togetherMode);
     }
 
-    function checkBadges(p) {
+    function badgeRewardMessage(p, result) {
+      const parts = [];
+      result.newBadges.filter(id => result.paidBadges.includes(id)).forEach(id => {
+        const b = BADGES.find(x => x.id === id);
+        if (b) parts.push(`${b.icon} ${b.name} badge earned — +${BADGE_COIN_REWARD} coins!`);
+      });
+      const back = result.backPaidBadges.length;
+      if (back > 0) {
+        parts.push(`🏅 ${p.name}: +${back * BADGE_COIN_REWARD} coins for ${back} badge${back === 1 ? '' : 's'} already earned!`);
+      }
+      return parts.join(' ');
+    }
+    // Earn badges and pay +50 coins once per badge. Earned-but-unpaid
+    // badges (e.g. earned before Build v22) back-pay on the next check.
+    // badgeCoinsPaid is synced and merge-unioned, so no double-pay across
+    // devices or reloads. Deselecting in the editor never removes a badge
+    // or claws coins back. opts: {celebrate:false} suppresses the toast
+    // (caller shows it), {delayToast:true} shows it after the caller's toast.
+    function checkBadges(p, opts) {
+      opts = opts || {};
       if (!p.badges) p.badges = [];
+      if (!Array.isArray(p.badgeCoinsPaid)) p.badgeCoinsPaid = [];
+      const newlyEarned = [];
+      const paidNow = [];
       const add = (id) => {
         if (!p.badges.includes(id)) {
           p.badges.push(id);
+          newlyEarned.push(id);
         }
       };
-      const { streak } = getStreakInfo(p);
-      const anyDouble = Object.values(p.dailyLog || {}).some(d => d.am && d.pm);
-      if (p.sessions >= 1) add('first_brush');
-      if (anyDouble) add('double_trouble');
-      if (streak >= 3) add('streak_3');
-      if (streak >= 7) add('streak_7');
-      if (streak >= 14) add('streak_14');
-      if ((p.totalCoins || 0) >= 200) add('coin_200');
-      if ((p.sessions || 0) >= 50) add('sessions_50');
-      if ((p.totalCoins || 0) >= 50) add('coin_50');
-      if ((p.unlocked || []).length > 2) add('shopper');
-      const swishes = mouthwashCount(p);
-      if (swishes >= 1) add('mouthwash_1');
-      if (swishes >= 7) add('mouthwash_7');
-      if (swishes >= 30) add('mouthwash_30');
-      if (Object.values(p.quizLog || {}).some(e => e && e.score >= 3)) add('brainy_brusher');
+      // Loop: badge coins count towards totalCoins, so paying one badge
+      // can earn a coin badge, which then pays too.
+      for (let pass = 0; pass < BADGES.length + 2; pass++) {
+        const beforeBadges = p.badges.length;
+        const beforePaid = p.badgeCoinsPaid.length;
+        const { streak } = getStreakInfo(p);
+        const anyDouble = Object.values(p.dailyLog || {}).some(d => d.am && d.pm);
+        if (p.sessions >= 1) add('first_brush');
+        if (anyDouble) add('double_trouble');
+        if (streak >= 3) add('streak_3');
+        if (streak >= 7) add('streak_7');
+        if (streak >= 14) add('streak_14');
+        if ((p.totalCoins || 0) >= 200) add('coin_200');
+        if ((p.sessions || 0) >= 50) add('sessions_50');
+        if ((p.totalCoins || 0) >= 50) add('coin_50');
+        if ((p.unlocked || []).length > 2) add('shopper');
+        const swishes = mouthwashCount(p);
+        if (swishes >= 1) add('mouthwash_1');
+        if (swishes >= 7) add('mouthwash_7');
+        if (swishes >= 30) add('mouthwash_30');
+        if (Object.values(p.quizLog || {}).some(e => e && e.score >= 3)) add('brainy_brusher');
+        p.badges.forEach(id => {
+          if (BADGES.some(b => b.id === id) && !p.badgeCoinsPaid.includes(id)) {
+            p.badgeCoinsPaid.push(id);
+            paidNow.push(id);
+            p.coins = (p.coins || 0) + BADGE_COIN_REWARD;
+            p.totalCoins = (p.totalCoins || 0) + BADGE_COIN_REWARD;
+          }
+        });
+        if (p.badges.length === beforeBadges && p.badgeCoinsPaid.length === beforePaid) break;
+      }
+      const result = {
+        newBadges: newlyEarned,
+        paidBadges: paidNow,
+        backPaidBadges: paidNow.filter(id => !newlyEarned.includes(id)),
+        coinsPaid: paidNow.length * BADGE_COIN_REWARD
+      };
+      if (paidNow.length && opts.celebrate !== false) {
+        const msg = badgeRewardMessage(p, result);
+        if (opts.delayToast) setTimeout(() => showToast(msg), 3400);
+        else showToast(msg);
+      }
+      return result;
     }
 
 
@@ -1545,9 +1620,9 @@
       p.mouthwashLog[dateKey] = true;
       p.coins = (p.coins || 0) + 5;
       p.totalCoins = (p.totalCoins || 0) + 5;
-      checkBadges(p);
+      const badgeReward = checkBadges(p, { celebrate: false });
       saveState();
-      return { earned: 5, practice: false };
+      return { earned: 5, practice: false, badgeReward };
     }
     function mouthwashRemaining() {
       if (!mouthwashRunning || !mouthwashEndAt) return MOUTHWASH_SECONDS;
@@ -1609,7 +1684,9 @@
         ? '🧪 Mouthwash is turned off'
         : result.practice
         ? `🧪 Practice swish done, ${state.profiles[idx].name} — already earned today's +5 ✓`
-        : `🧪 Swish done, ${state.profiles[idx].name}! +5 coins. Spit it out!`);
+        : `🧪 Swish done, ${state.profiles[idx].name}! +5 coins. Spit it out!`
+          + (result.badgeReward && result.badgeReward.coinsPaid > 0
+            ? ' ' + badgeRewardMessage(state.profiles[idx], result.badgeReward) : ''));
     }
     function cancelMouthwashTimer(showMsg = true) {
       if (!mouthwashRunning) return false;
@@ -1680,7 +1757,7 @@
         p.coins = (p.coins || 0) + earned;
         p.totalCoins = (p.totalCoins || 0) + earned;
       }
-      checkBadges(p);
+      checkBadges(p, { delayToast: true });
       saveState();
       return earned;
     }
@@ -2078,10 +2155,11 @@
         const d = new Date(); d.setDate(d.getDate() - i);
         prof.dailyLog[getDateKey(d)] = { am: true, pm: true };
       }
-      checkBadges(prof);
+      const badgeReward = checkBadges(prof, { celebrate: false });
       saveState();
       renderAll();
-      showToast(`🛠️ ${prof.name}: last ${days} days filled — streak ${getStreakInfo(prof).streak}d`);
+      showToast(`🛠️ ${prof.name}: last ${days} days filled — streak ${getStreakInfo(prof).streak}d`
+        + (badgeReward.coinsPaid > 0 ? ' ' + badgeRewardMessage(prof, badgeReward) : ''));
     }
     function adjustCoins(profileIndex, delta, keepFeedback) {
       if (!keepFeedback) {
@@ -2091,9 +2169,10 @@
       const prof = state.profiles[profileIndex];
       prof.coins = Math.max(0, (prof.coins || 0) + delta);
       if (delta > 0) prof.totalCoins = (prof.totalCoins || 0) + delta;
-      checkBadges(prof);
+      const badgeReward = checkBadges(prof, { celebrate: !!keepFeedback ? false : true });
       saveState();
       renderAll();
+      return badgeReward;
     }
     // Give/take a custom number of coins (grown-ups only).
     // direction: +1 give, -1 take. Whole numbers 1-9999 only;
@@ -2113,7 +2192,7 @@
       }
       const prof = state.profiles[adminIndex];
       const before = prof.coins || 0;
-      adjustCoins(adminIndex, direction * amount, true);
+      const badgeReward = adjustCoins(adminIndex, direction * amount, true);
       const after = prof.coins || 0;
       let msg;
       if (direction > 0) {
@@ -2125,6 +2204,7 @@
       } else {
         msg = `✅ Took ${amount} coins from ${prof.name} — now 🪙 ${after}.`;
       }
+      if (badgeReward && badgeReward.coinsPaid > 0) msg += ' ' + badgeRewardMessage(prof, badgeReward);
       if (feedback) feedback.textContent = msg;
       showToast(msg);
       if (input) input.value = '';
@@ -2209,8 +2289,8 @@
       const msgs = {
         '🔥 Streak': '🔥 Days in a row brushing morning and night.',
         '🏆 Race this week': '🏆 Brushes this week — 14 is every morning and night.',
-        '🪙 Coins': '🪙 Coins earned from brushing, mouthwash and quizzes.',
-        '🏅 Badges': '🏅 Badges earned — tap a badge above to see how to earn it.',
+        '🪙 Coins': '🪙 Coins earned from brushing, mouthwash, quizzes and badges (+50 each).',
+        '🏅 Badges': '🏅 Badges earned — each pays +50 coins when earned. Tap a badge above to see how to earn it.',
         '🪥 Total brushes': '🪥 Brushes altogether since starting.',
         '🧪 Mouthwash swishes': '🧪 Mouthwash swishes altogether.',
         '🏆 Weekly trophies': '🏆 Weeks won in the Weekly Race.'
@@ -2229,8 +2309,8 @@
       if (!badge || !prof || !el) return;
       const earned = (prof.badges || []).includes(badge.id);
       el.textContent = earned
-        ? `${badge.icon} ${badge.name} — you earned this! 🎉 (${badge.desc})`
-        : `${badge.icon} ${badge.name} — not yet. To earn it: ${badge.desc}.`;
+        ? `${badge.icon} ${badge.name} — you earned this! 🎉 (${badge.desc}) +${BADGE_COIN_REWARD} coins when earned.`
+        : `${badge.icon} ${badge.name} — not yet. To earn it: ${badge.desc} (+${BADGE_COIN_REWARD} coins when earned).`;
     }
 
     function renderProgress() {
@@ -2371,6 +2451,7 @@
           <div class="text-3xl sm:text-4xl mb-1 ${has ? '' : 'grayscale'}">${b.icon}</div>
           <div class="font-bold text-sm sm:text-base">${b.name}</div>
           <div class="text-xs opacity-80">${b.desc}</div>
+          <div class="text-xs font-bold opacity-80">🪙 +${BADGE_COIN_REWARD} coins when earned${has ? ' ✓' : ''}</div>
         `;
         grid.appendChild(card);
       });
@@ -2412,7 +2493,7 @@
             profile.coins -= item.price;
             profile.unlocked.push(item.id);
             profile.avatar = item.icon;
-            checkBadges(profile);
+            checkBadges(profile, { delayToast: true });
             playChime('win');
             launchConfetti();
             saveState();
@@ -2558,10 +2639,14 @@
           if (!confirm('Restore this backup? It replaces the progress on this device.')) return;
           state = parsed;
           state.profiles = [normalizeProfile(state.profiles[0], 0), normalizeProfile(state.profiles[1], 1)];
+          const badgeMsgs = state.profiles.map(prof => {
+            const r = checkBadges(prof, { celebrate: false });
+            return r.coinsPaid > 0 ? badgeRewardMessage(prof, r) : '';
+          }).filter(Boolean);
           saveState();
           resetTimer();
           renderAll();
-          showToast('⬆️ Backup restored');
+          showToast('⬆️ Backup restored' + (badgeMsgs.length ? ' ' + badgeMsgs.join(' ') : ''));
         } catch (e) {
           showToast('That file is not a SparkleBrush backup');
         }
@@ -2924,7 +3009,13 @@
 
     // Initial Render
     window.addEventListener('load', () => {
+      const badgeMsgs = state.profiles.map(prof => {
+        const r = checkBadges(prof, { celebrate: false });
+        return r.coinsPaid > 0 ? badgeRewardMessage(prof, r) : '';
+      }).filter(Boolean);
+      if (badgeMsgs.length) saveState();
       renderAll();
+      if (badgeMsgs.length) showToast(badgeMsgs.join(' '));
       initSync();
     });
   </script>
