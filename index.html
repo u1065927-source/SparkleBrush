@@ -621,7 +621,7 @@
       </div>
       <hr class="border-black/10 my-2" />
       <div class="text-sm font-bold opacity-85">🛠️ Fix streaks &amp; coins</div>
-      <p class="text-xs font-semibold opacity-75">Lost a streak while rebuilding, or a brush didn't get logged? Pick a child, then tap ☀️ / 🌙 / 🧪 on any day in the last two weeks (Monday to Sunday) to switch it on or off. Days still to come are greyed out. Streak, race, trophies and mouthwash totals update straight away. Streak and mouthwash fixes don't change coins — unless they earn a badge (+50 coins).</p>
+      <p class="text-xs font-semibold opacity-75">Lost a streak while rebuilding, or a brush didn't get logged? Pick a child, then tap ☀️ / 🌙 / 🧪 on any day in the last two weeks (Monday to Sunday) to switch it on or off. Days still to come are greyed out. Streak, race, trophies and mouthwash totals update straight away. Coins adjust like real brushing: ☀️/🌙 on +10 (plus +10 bonus if it completes both that day), off takes it back; 🧪 on +5, off −5. Badges still pay +50 when earned.</p>
       <div class="flex justify-center gap-2">
         <button id="adminChild0" class="px-4 py-2 rounded-2xl font-bold text-sm transition"></button>
         <button id="adminChild1" class="px-4 py-2 rounded-2xl font-bold text-sm transition"></button>
@@ -2125,40 +2125,75 @@
     function profileIdentityIcon(profileIndex) {
       return profileIndex === 1 ? '🚀' : '🦄';
     }
+    // Editor coin adjustment mirroring real earnings: giving adds to
+    // totalCoins, taking does not reduce it (same as adjustCoins), floor 0.
+    // Returns the actual coin change applied.
+    function applyEditorCoins(prof, delta) {
+      const before = prof.coins || 0;
+      prof.coins = Math.max(0, before + delta);
+      const actual = prof.coins - before;
+      if (actual > 0) prof.totalCoins = (prof.totalCoins || 0) + actual;
+      return actual;
+    }
+    function editorCoinFeedback(prof, label, actual, badgeReward) {
+      const sign = actual > 0 ? '+' : '';
+      showToast(`🛠️ ${prof.name} ${label}: ${sign}${actual} coins — now 🪙 ${prof.coins || 0}`
+        + (badgeReward && badgeReward.coinsPaid > 0 ? ' ' + badgeRewardMessage(prof, badgeReward) : ''));
+    }
     function toggleLogDay(profileIndex, dateKey, session) {
       const prof = state.profiles[profileIndex];
       if (!prof.dailyLog) prof.dailyLog = {};
       if (!prof.dailyLog[dateKey]) prof.dailyLog[dateKey] = { am: false, pm: false };
-      prof.dailyLog[dateKey][session] = !prof.dailyLog[dateKey][session];
-      checkBadges(prof);
+      const entry = prof.dailyLog[dateKey];
+      const other = session === 'am' ? 'pm' : 'am';
+      const turningOn = !entry[session];
+      // +10 per session, +10 double-day bonus when completing/breaking both
+      const amount = 10 + (entry[other] ? 10 : 0);
+      entry[session] = turningOn;
+      const actual = applyEditorCoins(prof, turningOn ? amount : -amount);
+      const badgeReward = checkBadges(prof, { celebrate: false });
       saveState();
       renderAll();
+      editorCoinFeedback(prof, `${dateKey} ${session === 'am' ? '☀️' : '🌙'} ${turningOn ? 'on' : 'off'}`, actual, badgeReward);
+      return true;
     }
     // Grown-ups only: switch a day's mouthwash on/off, like ☀️/🌙.
-    // Coins are never changed by mouthwash fixes.
+    // Coins mirror a real swish: on +5, off -5 (floor 0).
     function toggleMouthwashDay(profileIndex, dateKey) {
       if (!isParentDevice()) return false;
       const prof = state.profiles[profileIndex];
       if (!prof.mouthwashLog) prof.mouthwashLog = {};
-      if (prof.mouthwashLog[dateKey]) delete prof.mouthwashLog[dateKey];
-      else prof.mouthwashLog[dateKey] = true;
-      checkBadges(prof);
+      const turningOn = !prof.mouthwashLog[dateKey];
+      if (turningOn) prof.mouthwashLog[dateKey] = true;
+      else delete prof.mouthwashLog[dateKey];
+      const actual = applyEditorCoins(prof, turningOn ? 5 : -5);
+      const badgeReward = checkBadges(prof, { celebrate: false });
       saveState();
       renderAll();
+      editorCoinFeedback(prof, `${dateKey} 🧪 ${turningOn ? 'on' : 'off'}`, actual, badgeReward);
       return true;
     }
     function fillLastDays(profileIndex, days) {
       const prof = state.profiles[profileIndex];
       if (!confirm(`Mark morning AND night as done for ${prof.name} for the last ${days} days (ending yesterday)?`)) return;
       if (!prof.dailyLog) prof.dailyLog = {};
+      let coinDelta = 0;
       for (let i = 1; i <= days; i++) {
         const d = new Date(); d.setDate(d.getDate() - i);
-        prof.dailyLog[getDateKey(d)] = { am: true, pm: true };
+        const key = getDateKey(d);
+        const entry = prof.dailyLog[key] || { am: false, pm: false };
+        const newly = (entry.am ? 0 : 1) + (entry.pm ? 0 : 1);
+        if (newly > 0) {
+          // +10 per newly-filled session, +10 bonus for completing the double day
+          coinDelta += newly * 10 + 10;
+          prof.dailyLog[key] = { am: true, pm: true };
+        }
       }
+      const actual = applyEditorCoins(prof, coinDelta);
       const badgeReward = checkBadges(prof, { celebrate: false });
       saveState();
       renderAll();
-      showToast(`🛠️ ${prof.name}: last ${days} days filled — streak ${getStreakInfo(prof).streak}d`
+      showToast(`🛠️ ${prof.name}: last ${days} days filled — streak ${getStreakInfo(prof).streak}d, ${actual > 0 ? '+' : ''}${actual} coins — now 🪙 ${prof.coins || 0}`
         + (badgeReward.coinsPaid > 0 ? ' ' + badgeRewardMessage(prof, badgeReward) : ''));
     }
     function adjustCoins(profileIndex, delta, keepFeedback) {
